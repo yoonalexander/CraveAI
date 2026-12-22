@@ -1,0 +1,26 @@
+# Index application, migration, pipeline and test code only.
+*
+!backend/
+!backend/**/
+!backend/**/*.py
+!scripts/
+!scripts/**/*.py
+!tests/
+!tests/**/*.py
+!frontend/
+!frontend/src/
+!frontend/src/**/
+!frontend/src/**/*.ts
+!frontend/src/**/*.tsx
+!frontend/e2e/
+!frontend/e2e/*.mjs
+node_modules/
+__pycache__/
+dist/
+build/
+generated/
+*.generated.*
+*.d.ts
+.env*
+*credentials*
+*secrets*

@@ -51,3 +51,6 @@ tests/CraveAI Backend - Swagger UI.html
 data/chroma_db/chroma.sqlite3
 data/chroma_db/
 data/chroma_db/*.sqlite3
+
+# Worktree-local Graphify index and caches
+/graphify-out/
