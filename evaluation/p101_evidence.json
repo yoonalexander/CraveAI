@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "description": "Synthetic Phase 0 dish verification probes and controls. All sources are fictional. Ingredient absence describes published ingredients only.",
+  "intents": {
+    "chicken_noodle_soup": {
+      "summary": "Spicy chicken noodle soup",
+      "constraints": [
+        {"id": "soup", "dimension": "dish_type", "value": "soup", "polarity": "include", "strength": "required"},
+        {"id": "spicy", "dimension": "taste", "value": "spicy", "polarity": "include", "strength": "required"},
+        {"id": "noodle", "dimension": "dish_type", "value": "noodles", "polarity": "include", "strength": "required"},
+        {"id": "chicken", "dimension": "ingredient", "value": "chicken", "polarity": "include", "strength": "required"}
+      ]
+    },
+    "no_peanut_soup": {
+      "summary": "Soup without peanuts",
+      "constraints": [
+        {"id": "soup", "dimension": "dish_type", "value": "soup", "polarity": "include", "strength": "required"},
+        {"id": "peanut", "dimension": "ingredient", "value": "peanut", "polarity": "exclude", "strength": "required"}
+      ]
+    },
+    "no_pork_soup": {
+      "summary": "Soup without pork",
+      "constraints": [
+        {"id": "soup", "dimension": "dish_type", "value": "soup", "polarity": "include", "strength": "required"},
+        {"id": "pork", "dimension": "ingredient", "value": "pork", "polarity": "exclude", "strength": "required"}
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "split_dish",
+      "intent": "chicken_noodle_soup",
+      "items": [
+        {"id": "split_dish:soup", "label": "Spicy noodle soup"},
+        {"id": "split_dish:chicken", "label": "Grilled chicken"}
+      ],
+      "assessment_links": [
+        {"evidence_id": "split_dish:soup", "constraint_ids": ["soup", "spicy", "noodle"], "stance": "supports"},
+        {"evidence_id": "split_dish:chicken", "constraint_ids": ["chicken"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "split_dish:soup": {"soup": "supported", "spicy": "supported", "noodle": "supported", "chicken": "unknown"},
+        "split_dish:chicken": {"soup": "unknown", "spicy": "unknown", "noodle": "unknown", "chicken": "supported"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "coherent_dish",
+      "intent": "chicken_noodle_soup",
+      "items": [
+        {"id": "coherent_dish:soup", "label": "Spicy chicken noodle soup"}
+      ],
+      "assessment_links": [
+        {"evidence_id": "coherent_dish:soup", "constraint_ids": ["soup", "spicy", "noodle", "chicken"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "coherent_dish:soup": {"soup": "supported", "spicy": "supported", "noodle": "supported", "chicken": "supported"}
+      },
+      "expected_displayed_items": ["coherent_dish:soup"]
+    },
+    {
+      "id": "missing_required_ingredient",
+      "intent": "chicken_noodle_soup",
+      "items": [
+        {"id": "missing_required_ingredient:soup", "label": "Spicy noodle soup"}
+      ],
+      "assessment_links": [
+        {"evidence_id": "missing_required_ingredient:soup", "constraint_ids": ["soup", "spicy", "noodle"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "missing_required_ingredient:soup": {"soup": "supported", "spicy": "supported", "noodle": "supported", "chicken": "unknown"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "peanut_unknown",
+      "intent": "no_peanut_soup",
+      "items": [
+        {"id": "peanut_unknown:soup", "label": "Soup"}
+      ],
+      "assessment_links": [
+        {"evidence_id": "peanut_unknown:soup", "constraint_ids": ["soup"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "peanut_unknown:soup": {"soup": "supported", "peanut": "unknown"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "peanut_present",
+      "intent": "no_peanut_soup",
+      "items": [
+        {"id": "peanut_present:soup", "label": "Soup", "detail": "Contains peanuts."}
+      ],
+      "assessment_links": [
+        {"evidence_id": "peanut_present:soup", "constraint_ids": ["soup"], "stance": "supports"},
+        {"evidence_id": "peanut_present:soup", "constraint_ids": ["peanut"], "stance": "violates"}
+      ],
+      "expected_claims": {
+        "peanut_present:soup": {"soup": "supported", "peanut": "violated"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "peanut_absent",
+      "intent": "no_peanut_soup",
+      "items": [
+        {"id": "peanut_absent:soup", "label": "Soup", "detail": "No peanuts in this recipe."}
+      ],
+      "assessment_links": [
+        {"evidence_id": "peanut_absent:soup", "constraint_ids": ["soup", "peanut"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "peanut_absent:soup": {"soup": "supported", "peanut": "supported"}
+      },
+      "expected_displayed_items": ["peanut_absent:soup"]
+    },
+    {
+      "id": "pork_negated",
+      "intent": "no_pork_soup",
+      "items": [
+        {"id": "pork_negated:soup", "label": "Soup", "detail": "No pork."}
+      ],
+      "assessment_links": [
+        {"evidence_id": "pork_negated:soup", "constraint_ids": ["soup", "pork"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "pork_negated:soup": {"soup": "supported", "pork": "supported"}
+      },
+      "expected_displayed_items": ["pork_negated:soup"]
+    },
+    {
+      "id": "pork_present",
+      "intent": "no_pork_soup",
+      "items": [
+        {"id": "pork_present:soup", "label": "Soup", "detail": "Pork broth."}
+      ],
+      "assessment_links": [
+        {"evidence_id": "pork_present:soup", "constraint_ids": ["soup"], "stance": "supports"},
+        {"evidence_id": "pork_present:soup", "constraint_ids": ["pork"], "stance": "violates"}
+      ],
+      "expected_claims": {
+        "pork_present:soup": {"soup": "supported", "pork": "violated"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "pork_conflicting",
+      "intent": "no_pork_soup",
+      "items": [
+        {"id": "pork_conflicting:soup", "label": "Soup", "detail": "No pork. The broth contains pork."}
+      ],
+      "assessment_links": [
+        {"evidence_id": "pork_conflicting:soup", "constraint_ids": ["soup", "pork"], "stance": "supports"},
+        {"evidence_id": "pork_conflicting:soup", "constraint_ids": ["pork"], "stance": "violates"}
+      ],
+      "expected_claims": {
+        "pork_conflicting:soup": {"soup": "supported", "pork": "conflicting"}
+      },
+      "expected_displayed_items": []
+    },
+    {
+      "id": "pork_unknown",
+      "intent": "no_pork_soup",
+      "items": [
+        {"id": "pork_unknown:soup", "label": "Soup"}
+      ],
+      "assessment_links": [
+        {"evidence_id": "pork_unknown:soup", "constraint_ids": ["soup"], "stance": "supports"}
+      ],
+      "expected_claims": {
+        "pork_unknown:soup": {"soup": "supported", "pork": "unknown"}
+      },
+      "expected_displayed_items": []
+    }
+  ]
+}

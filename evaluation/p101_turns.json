@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "provenance": "Synthetic branches, menu documents, prices and transcripts based on the Phase 0 probes. Expected constraints and matches are labeled from the user requests and fixture facts.",
+  "location": {"lat": 43.65, "lng": -79.38, "radius": 5000},
+  "branches": {
+    "fixture-near-soup": {
+      "name": "Fixture Near Soup",
+      "lat": 43.66,
+      "lng": -79.38,
+      "dish": "Tomato Soup",
+      "source_url": "https://near-soup.example/menu",
+      "currency": "CAD",
+      "price_cents": 900
+    },
+    "fixture-far-soup": {
+      "name": "Fixture Far Soup",
+      "lat": 43.685,
+      "lng": -79.38,
+      "dish": "Tomato Soup",
+      "source_url": "https://far-soup.example/menu"
+    },
+    "fixture-burger": {
+      "name": "Fixture Burger",
+      "lat": 43.655,
+      "lng": -79.38,
+      "dish": "Beef Burger",
+      "source_url": "https://burger.example/menu",
+      "currency": "CAD",
+      "price_cents": 2700
+    }
+  },
+  "cases": [
+    {
+      "id": "kilometres-are-not-currency",
+      "history": ["Soup please"],
+      "latest": "Something within 3 kilometres.",
+      "model_dish": "soup",
+      "provider_branches": ["fixture-near-soup"],
+      "required_radius_metres": 3000,
+      "expected": {"budget": null, "branches": ["fixture-near-soup"], "menu_fetches": ["fixture-near-soup"]},
+      "phase_0": {"budget": [300, true], "branches": [], "menu_fetches": []}
+    },
+    {
+      "id": "km-abbreviation-near-control",
+      "history": ["Soup please"],
+      "latest": "Something within 3 km.",
+      "model_dish": "soup",
+      "provider_branches": ["fixture-near-soup"],
+      "required_radius_metres": 3000,
+      "expected": {"budget": null, "branches": ["fixture-near-soup"], "menu_fetches": ["fixture-near-soup"]}
+    },
+    {
+      "id": "typed-radius-excludes-far-branch-inside-map-area",
+      "history": ["Soup please"],
+      "latest": "Something within 3 km.",
+      "model_dish": "soup",
+      "provider_branches": ["fixture-near-soup", "fixture-far-soup"],
+      "required_radius_metres": 3000,
+      "expected": {"budget": null, "branches": ["fixture-near-soup"]},
+      "phase_0": {"budget": null, "branches": ["fixture-near-soup", "fixture-far-soup"], "menu_fetches": ["fixture-far-soup", "fixture-near-soup"]}
+    },
+    {
+      "id": "explicit-three-dollar-cap-abstains",
+      "history": [],
+      "latest": "Soup within CA$3.",
+      "model_dish": "soup",
+      "provider_branches": ["fixture-near-soup"],
+      "catalog_branches": ["fixture-near-soup"],
+      "expected": {"budget": [300, true], "branches": [], "menu_fetches": []}
+    },
+    {
+      "id": "burger-first-turn-over-cap",
+      "history": [],
+      "latest": "Beef burger under $15",
+      "model_dish": "beef burger",
+      "provider_branches": ["fixture-burger"],
+      "catalog_branches": ["fixture-burger"],
+      "expected": {"budget": [1500, false], "branches": [], "menu_fetches": []}
+    },
+    {
+      "id": "burger-nearer-follow-up-keeps-cap",
+      "history": ["Beef burger under $15"],
+      "latest": "Closer to me",
+      "model_dish": "beef burger",
+      "provider_branches": ["fixture-burger"],
+      "catalog_branches": ["fixture-burger"],
+      "expected": {"budget": [1500, false], "branches": []},
+      "phase_0": {"budget": null, "branches": ["fixture-burger"], "menu_fetches": ["fixture-burger"]}
+    },
+    {
+      "id": "burger-explicitly-replaces-cap-at-inclusive-boundary",
+      "history": ["Beef burger under $15", "Closer to me"],
+      "latest": "Make that at most CA$27.",
+      "model_dish": "beef burger",
+      "provider_branches": ["fixture-burger"],
+      "catalog_branches": ["fixture-burger"],
+      "expected": {"budget": [2700, true], "branches": ["fixture-burger"], "menu_fetches": []}
+    },
+    {
+      "id": "burger-strict-boundary-abstains",
+      "history": ["Beef burger under $15"],
+      "latest": "Make that under CA$27.",
+      "model_dish": "beef burger",
+      "provider_branches": ["fixture-burger"],
+      "catalog_branches": ["fixture-burger"],
+      "expected": {"budget": [2700, false], "branches": [], "menu_fetches": []}
+    },
+    {
+      "id": "burger-explicitly-clears-cap",
+      "history": ["Beef burger under $15", "Closer to me"],
+      "latest": "Start over. Beef burger with no price limit.",
+      "model_dish": "beef burger",
+      "provider_branches": ["fixture-burger"],
+      "catalog_branches": ["fixture-burger"],
+      "expected": {"budget": null, "branches": ["fixture-burger"], "menu_fetches": ["fixture-burger"]}
+    }
+  ]
+}

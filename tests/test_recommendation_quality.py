@@ -721,10 +721,96 @@ def test_menu_breadth_ignores_unsupported_and_excluded_items():
     intent = fallback_intent("I want spicy food but no pork")
     spicy = next(item.id for item in intent.constraints if item.value == "spicy")
     pork = next(item.id for item in intent.constraints if item.value == "pork")
-    items = [evidence("fish", "Spicy fish"), evidence("pork", "Spicy pork"), evidence("plain", "Plain rice")]
-    links = assessment("menu", ("fish", [spicy], "supports"), ("pork", [spicy], "supports"), ("pork", [pork], "violates"))
+    items = [evidence("fish", "Spicy fish", detail="No pork."), evidence("pork", "Spicy pork"),
+             evidence("plain", "Plain rice"), evidence("unknown", "Spicy stew")]
+    links = assessment("menu", ("fish", [spicy], "supports"), ("pork", [spicy], "supports"),
+                       ("pork", [pork], "violates"), ("unknown", [spicy], "supports"))
     result = score_candidate(intent, candidate("menu", "Menu Spot", items), links)
     assert result["menu_match_count"] == 1
+    assert result["matching_dishes"] == ["Spicy fish"]
+
+
+@pytest.mark.parametrize("request_text", [
+    "Soup without peanuts", "Peanut-free soup", "Soup, allergic to peanuts",
+    "Soup, peanut allergy", "Soup without pork",
+])
+def test_fallback_preserves_ingredient_exclusions(request_text):
+    intent = fallback_intent(request_text)
+    excluded = [item for item in intent.constraints if item.polarity == "exclude"]
+    assert len(excluded) == 1
+    assert excluded[0].dimension == "ingredient" and excluded[0].strength == "required"
+    place = candidate("menu", "Menu Spot", [evidence("soup", "Soup")])
+    links = evidence_ranker._lexical_assessments(intent, [place])
+    assert not rank_evidence_candidates(intent, [place], links)["recommendations"]
+
+
+@pytest.mark.parametrize("kind", ["provider_query", "official_website", "restaurant_tag"])
+def test_only_dish_evidence_can_establish_ingredient_absence(kind):
+    intent = fallback_intent("Soup without pork")
+    place = candidate("menu", "Menu Spot", [evidence("item", "Soup", detail="No pork.", kind=kind)])
+    links = evidence_ranker._lexical_assessments(intent, [place])
+    assert not rank_evidence_candidates(intent, [place], links)["recommendations"]
+
+
+def test_exclusions_require_the_same_dish_and_reject_conflicting_menu_entries():
+    intent = fallback_intent("Soup without pork and without peanuts")
+    items = [
+        evidence("one", "Chicken soup", detail="No pork."),
+        evidence("two", "Tomato soup", detail="No peanuts."),
+        evidence("three", "Noodle soup", detail="No pork. No peanuts."),
+        evidence("four", "Noodle soup", detail="Pork broth."),
+        evidence("five", "Carrot soup", detail="No pork. No peanuts."),
+    ]
+    place = candidate("menu", "Menu Spot", items)
+    links = evidence_ranker._lexical_assessments(intent, [place])
+    card, = rank_evidence_candidates(intent, [place], links)["recommendations"]
+    assert card["matching_dishes"] == ["Carrot soup"]
+    assert card["menu_match_count"] == 1
+
+
+def test_explicit_absence_cannot_satisfy_positive_ingredient_even_with_model_link():
+    intent = fallback_intent("Chicken soup")
+    place = candidate("menu", "Menu Spot", [evidence("one", "Soup", detail="No chicken.")])
+    links = assessment("menu", ("one", [item.id for item in intent.constraints], "supports"))
+    assert score_candidate(intent, place, links) is None
+
+
+def test_branch_cuisine_can_accompany_a_dish_but_cannot_supply_an_ingredient():
+    intent = fallback_intent("Thai chicken soup")
+    items = [evidence("tag", "Thai", kind="restaurant_tag"), evidence("dish", "Chicken soup")]
+    place = candidate("menu", "Menu Spot", items)
+    links = evidence_ranker._lexical_assessments(intent, [place])
+    card, = rank_evidence_candidates(intent, [place], links)["recommendations"]
+    assert card["matching_dishes"] == ["Chicken soup"]
+    items[0]["label"], items[1]["label"] = "Thai chicken", "Soup"
+    links = evidence_ranker._lexical_assessments(intent, [place])
+    assert not rank_evidence_candidates(intent, [place], links)["recommendations"]
+
+
+def test_dish_hedge_cannot_weaken_a_hard_ingredient_exclusion():
+    query = "Maybe soup, but no peanuts"
+    intent = normalize_intent(fallback_intent(query), query)
+    assert any(item.value == "peanuts" and item.strength == "required" and item.polarity == "exclude"
+               for item in intent.constraints)
+
+
+@pytest.mark.parametrize("with_candidate", [False, True])
+def test_budget_abstention_preserves_exclusion_guidance(monkeypatch, with_candidate):
+    async def extract(query):
+        return fallback_intent(query)
+
+    async def retrieve(*args, **kwargs):
+        return [candidate("menu", "Menu Spot", [evidence("one", "Soup")])] if with_candidate else []
+
+    monkeypatch.setattr(rag_pipeline, "extract_craving_intent", extract)
+    monkeypatch.setattr(rag_pipeline, "retrieve_candidate_restaurants", retrieve)
+    monkeypatch.setattr(evidence_ranker.llm, "is_configured", lambda _settings: False)
+    result = asyncio.run(rag_pipeline.generate_recommendations(
+        "Soup under $10 without peanuts", {"lat": 43.65, "lng": -79.38}, use_catalog=False,
+    ))
+    assert result["recommendations"] == []
+    assert "cross-contact" in result["reply"]
+    assert "relaxing" not in result["reply"]
 
 
 @pytest.mark.parametrize("semantic_mode", ["disabled", "success", "failure", "client_failure"])

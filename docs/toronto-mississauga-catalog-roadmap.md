@@ -7,6 +7,10 @@ be eligible for the map and search even if we never find a readable menu.
 Add dishes and prices wherever the evidence supports them. Finish the two
 cities and measure the remaining database space before expanding.
 
+For how chat uses these listings, see the [CraveAI 2.0 recommendation roadmap](craveai-2-recommendation-engine.md#roadmap).
+P1-02 checks required dish traits together and requires explicit menu evidence
+for hard ingredient exclusions. Catalog coverage and ingestion remain unchanged.
+
 ## What we have today
 
 | Area | Current status |

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from backend.config import get_settings
 from backend.services import llm
 from backend.services.dish_budget import BUDGET_CONSTRAINT_ID, DishBudget
+from backend.services.ingredient_evidence import ingredient_status
 from backend.services.recommendation_models import (
     AssessmentBatch,
     CandidateAssessment,
@@ -75,6 +76,8 @@ Evidence rules:
   match when its role on the menu is ambiguous.
 - Different dishes may support different preferences, but only link each evidence item to
   characteristics of that same item.
+- For an excluded ingredient, support requires explicit absence on that item. Mark
+  presence as a violation. Leave unknowns unlinked. Never infer allergy safety.
 - A combo, bento, platter, menu section, or description of several separate components is
   not coherent evidence that one dish satisfies every constraint. For example, a spicy
   roll served with plain miso soup does not support a craving for spicy soup.
@@ -219,11 +222,90 @@ def rank_evidence_candidates(
         reverse=True,
     )
     recommendations = ranked[:MAX_RECOMMENDATIONS]
+    reply = _build_reply(recommendations)
+    if requires_ingredient_verification(intent):
+        reply = (
+            "These matches are based on published recipe information."
+            if recommendations else "I couldn't verify a dish that meets your ingredient exclusions."
+        ) + " Check ingredients and possible cross-contact directly with the restaurant."
     return {
-        "reply": _build_reply(recommendations),
+        "reply": reply,
         "recommendations": recommendations,
         "intent": intent.model_dump(),
     }
+
+
+def _requires_absence(item: IntentConstraint) -> bool:
+    return (
+        item.polarity == "exclude" and item.strength in {"required", "strong"}
+        and item.dimension in {"ingredient", "diet", "health"}
+    )
+
+
+def requires_ingredient_verification(intent: CravingIntent) -> bool:
+    return any(_requires_absence(item) for item in intent.constraints)
+
+
+def _eligible_evidence(
+    evidence_by_id: dict[str, EvidenceItem],
+    constraints: dict[str, IntentConstraint],
+    support: dict[str, set[str]],
+    violations: dict[str, set[str]],
+) -> set[str]:
+    """Limit scoring and display to items that independently meet the dish requirements."""
+    required_food = {
+        item.id for item in constraints.values()
+        if item.polarity == "include" and item.strength in {"required", "strong"}
+        and item.dimension not in {"price", "cuisine", "venue"}
+    }
+    exclusions = [item for item in constraints.values() if _requires_absence(item)]
+    hard_excludes = {
+        item.id for item in constraints.values()
+        if item.polarity == "exclude" and item.strength in {"required", "strong"}
+    }
+    branch_ids = {item.id for item in constraints.values() if item.dimension in {"cuisine", "venue"}}
+    ingredient_includes = [
+        item for item in constraints.values()
+        if item.dimension == "ingredient" and item.polarity == "include"
+    ]
+    tags: set[str] = set()
+    usable: set[str] = set()
+    disputed_names: set[str] = set()
+    for key, evidence in evidence_by_id.items():
+        conflicts = hard_excludes & violations.get(key, set())
+        if evidence.kind == "restaurant_tag":
+            support[key].intersection_update(branch_ids)
+            if not conflicts:
+                tags.add(key)
+            continue
+        if exclusions:
+            # Neither a search query nor a model link can establish absence.
+            if (evidence.kind != "official_menu" or not evidence.source_url
+                    or evidence.quality < REQUIRED_EVIDENCE_QUALITY):
+                continue
+            statuses = {ingredient_status(evidence.label, evidence.detail, item.value) for item in exclusions}
+            if conflicts or statuses & {"present", "conflicting"}:
+                disputed_names.add(_normalize(evidence.label))
+            if statuses != {"absent"}:
+                continue
+        if conflicts:
+            continue
+        for item in ingredient_includes:
+            if item.id in support[key] and ingredient_status(evidence.label, evidence.detail, item.value) in {
+                "absent", "conflicting"
+            }:
+                support[key].discard(item.id)
+        if required_food and not required_food <= _coherent_constraint_ids(
+            evidence, support[key], constraints
+        ):
+            continue
+        usable.add(key)
+
+    if exclusions:
+        usable = {key for key in usable if _normalize(evidence_by_id[key].label) not in disputed_names}
+        if not usable:
+            return set()
+    return usable | tags
 
 
 def score_candidate(
@@ -235,10 +317,10 @@ def score_candidate(
 ) -> dict[str, Any] | None:
     if not candidate_matches_venue_constraints(intent, candidate):
         return None
-    evidence_by_id = {
-        item.id: item for item in _validated_evidence(candidate)
-    }
-    if not evidence_by_id:
+    evidence = _validated_evidence(candidate)
+    evidence_by_id = {item.id: item for item in evidence}
+    if (not evidence_by_id or len(evidence_by_id) != len(evidence)
+            or assessment.place_id != candidate.get("place_id")):
         return None
 
     constraints = {item.id: item for item in intent.constraints}
@@ -251,25 +333,14 @@ def score_candidate(
             if constraint_id in constraints and link.evidence_id in evidence_by_id and constraint_id != BUDGET_CONSTRAINT_ID:
                 target[link.evidence_id].add(constraint_id)
 
-    usable_evidence: set[str] = set(evidence_by_id)
-    for evidence_id, violation_ids in violations_by_evidence.items():
-        if any(
-            constraints[item].polarity == "exclude"
-            and constraints[item].strength in {"required", "strong"}
-            for item in violation_ids
-        ):
-            usable_evidence.discard(evidence_id)
+    usable_evidence = _eligible_evidence(evidence_by_id, constraints, support_by_evidence, violations_by_evidence)
+    if not usable_evidence:
+        return None
 
     verified_prices = {}
     if budget:
-        required_food = {
-            item.id for item in constraints.values()
-            if item.polarity == "include" and item.strength in {"required", "strong"}
-            and item.dimension not in {"price", "cuisine", "venue"}
-        }
         for item in evidence_by_id.values():
-            if (item.kind != "official_menu" or item.id not in usable_evidence
-                    or not required_food <= support_by_evidence[item.id]):
+            if item.kind != "official_menu" or item.id not in usable_evidence:
                 continue
             offers = [price for price in item.prices if budget.accepts(price, item.label, item.price_channel)]
             if offers:
@@ -282,11 +353,6 @@ def score_candidate(
                 item.id for item in evidence_by_id.values() if item.kind == "restaurant_tag"
             }
         )
-        for item in evidence_by_id.values():
-            if item.kind == "restaurant_tag":
-                support_by_evidence[item.id].intersection_update(
-                    constraint.id for constraint in constraints.values() if constraint.dimension in {"cuisine", "venue"}
-                )
 
     inclusion_constraints = [
         item for item in intent.constraints if item.polarity == "include"
@@ -329,6 +395,13 @@ def score_candidate(
 
     joint_coverage = 0.0
     joint_weight_ratio = 0.0
+    # Venue and cuisine describe the branch. They can accompany any qualifying
+    # dish without lending it ingredients or other dishes' characteristics.
+    branch_support = {
+        key for evidence_id in usable_evidence
+        if evidence_by_id[evidence_id].kind == "restaurant_tag"
+        for key in support_by_evidence[evidence_id]
+    }
     for evidence_id in usable_evidence:
         evidence = evidence_by_id[evidence_id]
         coherent_ids = _coherent_constraint_ids(
@@ -336,6 +409,8 @@ def score_candidate(
             support_by_evidence.get(evidence_id, set()),
             constraints,
         )
+        if coherent_ids:
+            coherent_ids.update(branch_support)
         supported_weight = sum(
             _STRENGTH_WEIGHTS[constraints[item].strength]
             for item in coherent_ids
@@ -392,6 +467,8 @@ def score_candidate(
     )
     if budget:
         selected_evidence = [item for item in selected_evidence if item.id in verified_prices]
+    if requires_ingredient_verification(intent):
+        selected_evidence = [item for item in selected_evidence if item.kind == "official_menu"]
     if len(inclusion_constraints) > 1:
         coherent_display = [
             item
@@ -531,11 +608,20 @@ def _lexical_assessments(
         links: list[EvidenceLink] = []
         for evidence in _validated_evidence(candidate):
             normalized = _normalize(f"{evidence.label} {evidence.detail}")
-            supported = list(evidence.declared_constraint_ids)
+            supported = [
+                key for key in evidence.declared_constraint_ids
+                if key in constraints and constraints[key].polarity == "include"
+            ]
             violated: list[str] = []
             for constraint in constraints.values():
-                tokens = [token for token in _normalize(constraint.value).split() if len(token) > 2]
-                if tokens and all(token in normalized for token in tokens):
+                if _requires_absence(constraint):
+                    status = ingredient_status(evidence.label, evidence.detail, constraint.value)
+                    if status == "absent" and evidence.kind == "official_menu":
+                        supported.append(constraint.id)
+                    elif status in {"present", "conflicting"}:
+                        violated.append(constraint.id)
+                    continue
+                if _constraint_is_literal_in(constraint, normalized):
                     if constraint.polarity == "exclude":
                         violated.append(constraint.id)
                     else:
@@ -649,7 +735,12 @@ def _coherent_constraint_ids(
 
 def _constraint_is_literal_in(constraint: IntentConstraint, text: str) -> bool:
     tokens = [token for token in _normalize(constraint.value).split() if len(token) > 2]
-    return bool(tokens) and all(token in text for token in tokens)
+    words = set(text.split())
+    return bool(tokens) and all(
+        token in words or token + "s" in words
+        or (len(token) > 3 and token.endswith("s") and token[:-1] in words)
+        for token in tokens
+    )
 
 
 def _looks_like_dish_label(label: str) -> bool:

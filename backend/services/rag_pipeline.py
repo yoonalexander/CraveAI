@@ -14,6 +14,7 @@ from backend.services.dish_budget import BUDGET_CONSTRAINT_ID, parse_dish_budget
 from backend.services.evidence_ranker import (
     assess_candidate_evidence,
     rank_evidence_candidates,
+    requires_ingredient_verification,
     sanitize_candidate_evidence,
 )
 from backend.services.menu_evidence import enrich_candidates_with_menu_evidence
@@ -89,6 +90,8 @@ async def generate_recommendations(
             candidate_count = len(candidates)
             _log_stage("retrieval", started, candidates=candidate_count)
             if not candidates:
+                if requires_ingredient_verification(intent):
+                    return measured(rank_evidence_candidates(intent, [], []))
                 return measured(_empty_response(intent.model_dump(), "no evidence-backed candidates"))
 
             stage = "menu_evidence"
@@ -120,7 +123,7 @@ async def generate_recommendations(
             started = time.perf_counter()
             await _emit_stage(on_stage, "ranking", "Ranking the verified nearby matches")
             result = rank_evidence_candidates(intent, candidates, assessments, budget=budget)
-            if budget and not result["recommendations"]:
+            if budget and not result["recommendations"] and not requires_ingredient_verification(intent):
                 result["reply"] = "I couldn't verify a published CAD price for the requested dish and portion within your budget."
             _log_stage(
                 "scoring",

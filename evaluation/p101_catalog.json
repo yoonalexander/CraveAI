@@ -1,0 +1,55 @@
+{
+  "t06": {
+    "branch": "osm:node:14000002801", "dish": "Kapitan Chicken Tacos",
+    "option": "2 pieces", "cad_cents": 1700, "channel": "published_menu", "under": 2000
+  },
+  "t12": {
+    "branch": "osm:node:2021650360", "dish": "Halibut Fish and Chips",
+    "option": "", "cad_cents": 2490, "channel": "published_menu", "under": 2500
+  },
+  "t14": {
+    "branch": "osm:node:1157114350", "dish": "Pork Noodles in Clear Broth",
+    "option": "Medium", "cad_cents": 1900, "channel": "published_menu", "under": 2000
+  },
+  "m01": {
+    "branch": "osm:node:13668069846", "dish": "Pepperoni Pizza",
+    "option": "12 inch", "cad_cents": 1425, "channel": "published_menu", "under": 1500
+  },
+  "m02": {
+    "branch": "osm:node:13668069846", "dish": "Caprese Salad",
+    "option": "Regular", "cad_cents": 1199, "channel": "published_menu", "under": 1200,
+    "missing_ingredient": "mozzarella"
+  },
+  "m05": {
+    "branch": "osm:node:3748566733", "dish": "Gyoza",
+    "option": "Deep-fried 3 pieces", "cad_cents": 800, "channel": "dine_in", "under": 1000,
+    "missing_ingredient": "pork"
+  },
+  "m06": {
+    "branch": "osm:node:3748566733", "dish": "Gyoza",
+    "option": "Grilled 6 pieces", "cad_cents": 1550, "channel": "dine_in", "under": 1500
+  },
+  "m07": {
+    "branch": "osm:node:3748566733", "dish": "Fresh Tofu Ramen"
+  },
+  "m08": {
+    "branch": "osm:way:77039702", "dish": "Fried Pork and Shrimp Spring Rolls",
+    "option": "Regular", "cad_cents": 800, "channel": "published_menu", "under": 1000
+  },
+  "m09": {
+    "branch": "osm:way:77039702", "dish": "Special Beef Pho",
+    "option": "Large", "cad_cents": 1800, "channel": "published_menu", "under": 1900
+  },
+  "p01": {
+    "branch": "osm:node:3748566733", "dish": "Gyoza",
+    "option": "Deep-fried 3 pieces", "cad_cents": 800, "channel": "dine_in", "under": 900
+  },
+  "p02": {
+    "branch": "osm:node:13668069846", "dish": "Pepperoni Pizza",
+    "option": "16 inch", "cad_cents": 1850, "channel": "published_menu", "under": 1500
+  },
+  "p03": {
+    "branch": "osm:node:13668069846", "dish": "Pepperoni Pizza",
+    "option": "12 inch", "cad_cents": 1425, "channel": "published_menu", "at_most": 1425
+  }
+}

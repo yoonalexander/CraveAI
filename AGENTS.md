@@ -5,3 +5,7 @@ Agents and subagents should prefer local Graphify before broad searches for arch
 From this worktree's root, run `python tools/graphify_status.py` before querying, including after branch switches and relevant edits. Reuse a current graph. If missing or stale, run `graphify update .` once and recheck. Refresh after indexed changes. Never copy graphs between worktrees. In PowerShell replace `graphify` with `& "$HOME\.local\bin\graphify.exe"` if off PATH.
 
 Start with `graphify query "symbol" --depth 1 --budget 400` or `graphify path A B`. Retrieve only needed context. Avoid whole graph.json/report reads, semantic extraction, full rebuilds and extra agents for exploration.
+
+# Recommendation engine
+
+See the [CraveAI 2.0 roadmap](docs/craveai-2-recommendation-engine.md#roadmap) for current scope and verification results. P1-01 and P1-02 are complete. Preserve same-dish checks and require explicit menu evidence for hard ingredient exclusions. P1-03 tracks three expected failures in `tests/test_p101_turns.py` covering distance and follow-up budgets.

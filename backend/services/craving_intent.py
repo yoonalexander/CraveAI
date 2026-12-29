@@ -33,6 +33,8 @@ Strength rules are strict:
 - weak: a tentative aside that should barely affect ranking.
 
 Use polarity=exclude for "not", "no", "without", "except", and similar exclusions.
+For explicit ingredient exclusions and allergies use dimension=ingredient, the bare
+ingredient name, polarity=exclude and strength=required.
 Separate taste, texture, temperature, cuisine, dish type, ingredients, diet, health,
 price, meal context, and venue type. Use dimension=venue for an establishment category
 such as pub, bar, cafe, bakery, food truck, or diner. For example, "pub food" includes a
@@ -209,6 +211,8 @@ def fallback_intent(user_query: str) -> CravingIntent:
             "beef",
             "chicken",
             "pork",
+            "peanut",
+            "peanuts",
             "fish",
             "seafood",
             "tofu",
@@ -239,6 +243,10 @@ def fallback_intent(user_query: str) -> CravingIntent:
             polarity = (
                 "exclude"
                 if re.search(r"(?:\bnot\b|\bno\b|\bwithout\b|\bexcept\b)\s+\w*\s*$", prefix)
+                or (dimension == "ingredient" and (
+                    re.search(r"\b(?:allergic to|allergy to|free of|free from)\s+$", prefix)
+                    or re.match(r"(?:[- ]free\b| allergy\b)", normalized[match.end():])
+                ))
                 else "include"
             )
             hard_position = _last_marker_position(prefix, hard_markers)
@@ -285,6 +293,10 @@ def _correct_contextual_strength(
     user_query: str,
 ) -> str:
     """Deterministically enforce explicit hedges the model occasionally misses."""
+    # A hedge on the dish ("maybe soup, but no peanuts") must not weaken a
+    # separately identified hard exclusion.
+    if constraint.polarity == "exclude" and constraint.strength in {"required", "strong"}:
+        return constraint.strength
     normalized = _normalize(user_query)
     value = _normalize(constraint.value)
     match = re.search(rf"(?<!\w){re.escape(value)}(?!\w)", normalized)
