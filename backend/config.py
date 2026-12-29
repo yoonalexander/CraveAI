@@ -123,6 +123,9 @@ class Config:
     CATALOG_VERIFIED_FACTS_ENABLED: bool = field(
         default_factory=lambda: _env_bool("CATALOG_VERIFIED_FACTS_ENABLED", True)
     )
+    CATALOG_FTS_ENABLED: bool = field(
+        default_factory=lambda: _env_bool("CATALOG_FTS_ENABLED", True)
+    )
     SESSION_CONSTRAINTS_ENABLED: bool = field(
         default_factory=lambda: _env_bool("SESSION_CONSTRAINTS_ENABLED", True)
     )

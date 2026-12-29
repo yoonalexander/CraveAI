@@ -1,0 +1,242 @@
+{
+  "today": "2026-12-29",
+  "radius_meters": 3000,
+  "cases": [
+    {
+      "id": "b01",
+      "family": "exact_multi",
+      "query": "Thai Chicken Wings under $15 near Yonge and Dundas",
+      "center": [43.6578, -79.3828],
+      "terms": ["thai chicken wings"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:5718263121",
+          "dish_name": "Thai Chicken Wings",
+          "source_url": "https://bangkokgarden.ca/toronto-thai-food-menu/"
+        }
+      ]
+    },
+    {
+      "id": "b02",
+      "family": "exact_multi",
+      "query": "Halibut Tacos near Royal York",
+      "center": [43.6471, -79.5133],
+      "terms": ["halibut tacos"],
+      "expected": [
+        {
+          "branch_id": "osm:node:2021650360",
+          "dish_name": "Halibut Tacos",
+          "source_url": "https://kingswayfishandchips.com/fish-dinners/"
+        }
+      ]
+    },
+    {
+      "id": "b03",
+      "family": "exact_multi",
+      "query": "Classic Pad Thai under $20 near College",
+      "center": [43.6613, -79.3814],
+      "terms": ["classic pad thai"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:13203894286",
+          "dish_name": "Classic Pad Thai",
+          "source_url": "https://lelert.ca/menu.html"
+        }
+      ]
+    },
+    {
+      "id": "b04",
+      "family": "exact_multi",
+      "query": "Lobster Ravioli near Port Credit",
+      "center": [43.5520, -79.5856],
+      "terms": ["lobster ravioli"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1313004755",
+          "dish_name": "Lobster Ravioli",
+          "source_url": "https://papagiuseppes.com/menu/"
+        }
+      ]
+    },
+    {
+      "id": "b05",
+      "family": "exact_multi",
+      "query": "Chicken Parm near Port Credit",
+      "center": [43.5520, -79.5856],
+      "terms": ["chicken parm"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1313004755",
+          "dish_name": "Chicken Parm",
+          "source_url": "https://papagiuseppes.com/menu/"
+        }
+      ]
+    },
+    {
+      "id": "b06",
+      "family": "exact_multi",
+      "query": "Lamb Shank Quzi near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["lamb shank quzi"],
+      "expected": [
+        {
+          "branch_id": "osm:node:11885207169",
+          "dish_name": "Lamb Shank Quzi",
+          "source_url": "https://eastteacan.com/wp-content/uploads/2026/10/ETC_MainDinnerMenu_2026_v36_Web.pdf"
+        }
+      ]
+    },
+    {
+      "id": "b07",
+      "family": "exact_multi",
+      "query": "Chicken Karaage under $15 near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["chicken karaage"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Chicken Karaage",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "b08",
+      "family": "exact_multi",
+      "query": "Zaatar Flatbread near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["zaatar flatbread"],
+      "expected": [
+        {
+          "branch_id": "osm:node:11885207169",
+          "dish_name": "Zaatar Flatbread",
+          "source_url": "https://eastteacan.com/wp-content/uploads/2026/10/ETC_MainDinnerMenu_2026_v36_Web.pdf"
+        }
+      ]
+    },
+    {
+      "id": "b09",
+      "family": "morphological",
+      "query": "Matcha souffle pancakes near Yonge and Dundas",
+      "center": [43.6574, -79.3832],
+      "terms": ["matcha", "souffle", "pancakes"],
+      "expected": [
+        {
+          "branch_id": "osm:node:12727136507",
+          "dish_name": "Matcha Souffle Pancake",
+          "source_url": "https://www.flipperscanada.com/menus?menu=dinner-menu"
+        }
+      ]
+    },
+    {
+      "id": "b10",
+      "family": "morphological",
+      "query": "Fries chicken and waffles near Yonge and Dundas",
+      "center": [43.6574, -79.3832],
+      "terms": ["fries", "chicken", "waffles"],
+      "expected": [
+        {
+          "branch_id": "osm:node:12727136507",
+          "dish_name": "Fried Chicken and Waffle",
+          "source_url": "https://www.flipperscanada.com/menus?menu=dinner-menu"
+        }
+      ]
+    },
+    {
+      "id": "b11",
+      "family": "morphological",
+      "query": "Spinach and mushroom omelettes near Yonge and Dundas",
+      "center": [43.6574, -79.3832],
+      "terms": ["spinach", "mushroom", "omelettes"],
+      "expected": [
+        {
+          "branch_id": "osm:node:12727136507",
+          "dish_name": "Spinach and Mushroom Omelette",
+          "source_url": "https://www.flipperscanada.com/menus?menu=dinner-menu"
+        }
+      ]
+    },
+    {
+      "id": "b12",
+      "family": "morphological",
+      "query": "Fries pork cabbages wonton near Wellesley",
+      "center": [43.6631, -79.3841],
+      "terms": ["fries", "pork", "cabbages", "wonton"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1157114350",
+          "dish_name": "Fried Pork and Cabbage Wontons",
+          "source_url": "https://555noodles.com/appetizers"
+        }
+      ]
+    },
+    {
+      "id": "b13",
+      "family": "dense_stress",
+      "query": "Takoyaki near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["takoyaki"],
+      "dense_filler_branches": 100,
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Takoyaki",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "b14",
+      "family": "dense_stress",
+      "query": "Hummus near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["hummus"],
+      "dense_filler_branches": 100,
+      "expected": [
+        {
+          "branch_id": "osm:node:11885207169",
+          "dish_name": "Hummus",
+          "source_url": "https://eastteacan.com/wp-content/uploads/2026/10/ETC_MainDinnerMenu_2026_v36_Web.pdf"
+        }
+      ]
+    },
+    {
+      "id": "b15",
+      "family": "negative_control",
+      "query": "Double Truffle Burger under $20 near College",
+      "center": [43.6613, -79.3814],
+      "terms": ["double truffle burger"],
+      "budget": true,
+      "expected": []
+    },
+    {
+      "id": "b16",
+      "family": "negative_control",
+      "query": "Falafel without sesame near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["falafel"],
+      "exclusions": ["sesame"],
+      "expected": []
+    },
+    {
+      "id": "b17",
+      "family": "negative_control",
+      "query": "Falafel near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["falafel"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "b18",
+      "family": "negative_control",
+      "query": "Lobster Ravioli near Yonge and Dundas",
+      "center": [43.6532, -79.3832],
+      "terms": ["lobster ravioli"],
+      "expected": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 2 · [Roadmap and current status](#roadmap) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 3 · [Roadmap and current status](#roadmap) · [P3-01 conditional FTS integration](#p3-01-conditional-fts-integration) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -393,11 +393,37 @@ python -m scripts.evaluate_retrieval_comparison
 python -m scripts.evaluate_chat_catalog
 ```
 
+## P3-01 conditional FTS integration
+
+**Complete · Verified and reviewed locally.** The full Python suite finished with **430 passed, 0 failed and 0 expected failures** in 25.46 seconds (11 new tests in [tests/test_p301_fts_integration.py](../tests/test_p301_fts_integration.py)). Semantic retrieval (embeddings/pgvector), LLM-generated explanations and live Places bypass remain excluded.
+
+**What changed.** Shared FTS utilities live in a leaf module [backend/services/catalog_fts.py](../backend/services/catalog_fts.py) (reused by `chat_catalog.py`, `retrieval_experiments.py` and `import_catalog_menus.py` with zero circular imports).
+
+Additive Alembic migration [0009_catalog_dish_fts.py](../backend/migrations/versions/0009_catalog_dish_fts.py) adds a PostgreSQL stored generated `tsvector` column (`search_vector`) and GIN index (`ix_catalog_dishes_search_vector`) on `catalog_dishes`, with a reversible `downgrade()` that drops the index before the column. Because `search_vector` is `GENERATED ALWAYS ... STORED`, PostgreSQL inserts, updates and P1-04 withdrawals stay synchronized automatically. On SQLite, [import_catalog_menus.py](../scripts/import_catalog_menus.py) refreshes `catalog_dishes_fts` at the end of `import_index` when present so withdrawals immediately disappear from FTS.
+
+The production [catalog read path](../backend/services/chat_catalog.py) now executes dialect-aware FTS behind `CATALOG_FTS_ENABLED` in [config](../backend/config.py) (default `True`): PostgreSQL `search_vector @@ websearch_to_tsquery('english', :fts_q)` or SQLite `catalog_dishes_fts MATCH :fts_q`, both with expiry pushed before `.limit(300)`. If the flag is disabled, the FTS table/column is missing, or FTS raises `SQLAlchemyError`, the handler calls `db.rollback()`, logs a redacted warning (no query text or PII) and falls back seamlessly to the Phase 1 baseline scan. Mandatory Python option-scoped ingredient verification, same-dish checks, 90-day TTL and fail-closed hard exclusions remain unchanged.
+
+### Validation summary
+
+- **18 unseen blind cases** ([evaluation/p301_blind_cases.json](../evaluation/p301_blind_cases.json), zero dish overlap with P1-01/P2-01): 8 exact/multi-constraint, 4 morphological (Porter1), 2 dense-area stress (400 closer filler rows) and 4 negative controls — all passed with exact `(branch_id, dish_name, source_url)` citations and **0 negative-control false positives**.
+- **Outage & fallback controls:** verified missing FTS table fallback, simulated FTS `OperationalError` rollback + redacted warning, `CATALOG_FTS_ENABLED=False` bypass, Google Places 503 outage in `rag_pipeline.generate_recommendations` still serving verified local FTS citations, hostile FTS syntax sanitization, and immediate withdrawal removal from SQLite FTS.
+- **Migration rehearsal:** verified disposable SQLite Alembic `0008 → 0009 → 0008 → 0009` round-trip and offline PostgreSQL SQL (`upgrade --sql` / `downgrade --sql`) emitting `GENERATED ALWAYS AS`, `USING GIN`, `DROP INDEX IF EXISTS ix_catalog_dishes_search_vector`, and `DROP COLUMN IF EXISTS search_vector`.
+- **Regression replays:** `evaluate_chat_catalog` retained 18 recommendations / 17 menu-evidence matches / 0 displaced venues; `evaluate_recommendations` retained 0.6667 Precision@3, 1.0 Recall@3 and NDCG@3 and 0.0 unsupported claim rate.
+
+**Limits.** Migrations `0008` and `0009` have been rehearsed locally and have not yet been applied to hosted PostgreSQL. Hosted query plans, latency, quota accounting and shadow telemetry remain for **P4-01 Release review**.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/test_p301_fts_integration.py tests/test_p201_retrieval_comparison.py tests/test_p104_approved_evidence.py tests/test_p101_catalog.py
+python -m pytest -q -p no:cacheprovider -rx tests
+python -m scripts.evaluate_chat_catalog
+python -m scripts.evaluate_recommendations
+```
+
 ## Roadmap
 
-**Phase 1 (P1-01 through P1-04) and P2-01 are complete and verified locally.** P1-01 through P1-04 resolved all seven Phase 0 defects, added approved dish facts, 90-day TTL and withdrawal tombstones. P2-01 compared `baseline`, `sql_pushdown` and `fts` offline on identical Phase 1 gates, showing `fts` eliminates dense 300-row truncation losses, recovers morphological variants (Recall@20 `1.0000` vs `0.5333` baseline) and reduces dense p95 latency with zero false positives. The Python suite now has **419 passing tests and zero expected failures**.
+**Phases 1–3 (P1-01 through P3-01) are complete and verified locally.** Phase 1 resolved all seven Phase 0 defects and added approved dish facts, 90-day TTL and withdrawal tombstones. P2-01 established Full-Text Search as the winning local retrieval arm. P3-01 integrated dialect-aware FTS into the production catalog read path behind `CATALOG_FTS_ENABLED` with graceful fallback, migration `0009` and 18 unseen blind citation cases. The Python suite now has **430 passing tests and zero expected failures**.
 
-**P3-01 (Conditional integration — FTS read path behind feature flag) is next and remains proposed.** P3-01 and later packages have not started.
+**P4-01 (Release review) is next and remains proposed.** P4-01 and P5-01 have not started.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
@@ -406,7 +432,7 @@ python -m scripts.evaluate_chat_catalog
 | P1-03 · Session constraints · **Complete** | Separate distance and price, carry explicit limits across turns and respect corrections. No permanent preference writes. | [Verification and review](#p1-03-session-constraints) cover units, bounds intersection, reset, channel, portion, rollback flag and all nine turn cases. | Session-scoped only. Disable `SESSION_CONSTRAINTS_ENABLED` independently to roll back to single-turn budget parsing. |
 | P1-04 · Approved evidence · **Complete** | Extended schema, importer and read path for verified facts, 90-day TTL and withdrawal tombstones across the 12 reviewed branches. No automated expansion. | [Verification and review](#p1-04-approved-evidence) cover disposable migration rehearsal, expiry, idempotence, withdrawal, option scoping and `m02`/`m05` recovery. | Additive Alembic migration `0008` rehearsed locally (not applied to production). Disable `CATALOG_VERIFIED_FACTS_ENABLED` independently to roll back to name-only matching. |
 | P2-01 · Retrieval comparison · **Complete** | Compared `baseline`, `sql_pushdown` and `fts` offline with the fixed ranker. Excluded live bypass, embeddings and production `/chat` changes. | [Paired benchmark report](#p2-01-retrieval-comparison) covers 34 historical cases, 5 query families, 300-row truncation losses, query plans and latency. | Isolated offline index only. Zero runtime `/chat` changes; PostgreSQL `tsvector`/GIN DDL documented for P3-01 rehearsal. |
-| P3-01 · Conditional integration, after P2-01 decision | Integrate only the winning method. Split semantic retrieval and generated explanations into separate approvals if justified. | Validate citations, outages, fallback and new blind cases. | Separate flags and versioned indexes. Revert to the reviewed merged path. |
+| P3-01 · Conditional integration · **Complete** | Integrated FTS into `chat_catalog.py` behind `CATALOG_FTS_ENABLED` with graceful fallback and SQLite importer sync. Excluded embeddings, generated explanations and live bypass. | [Validation summary](#p3-01-conditional-fts-integration) covers 18 unseen blind citation cases, outage/fallback tests, withdrawal sync and `0009` migration rehearsal. | Additive Alembic migration `0009` rehearsed locally (not applied to production). Disable `CATALOG_FTS_ENABLED` to revert to the Phase 1 baseline scan before dropping indexes. |
 | P4-01 · Release review, after P3-01 | Check security, quota accounting, hosted capacity, monitoring and rollback before a limited rollout. | Require authorized shadow results, cost reconciliation, restore rehearsal and owner release approval. | No duplicate paid calls without budget approval. Stop on violations, unexpected cost or degraded service. |
 | P5-01 · Optional follow-up, after stable P4 results | Consider adaptive routing, diversity and consented personalization separately. | Each needs a documented residual problem and independent lift. | No expansion of retention or geography by default. Disable each experiment independently. |
 
@@ -433,7 +459,7 @@ Phase 0 supports a direction and a small next step. The following decisions rema
 1. **Product policy.** Confirm how strict exclusions, uncertain ingredients, distance versus viewport, currency and freshness should be communicated. Default to explicit uncertainty when evidence is missing.
 2. **Data rights.** Identify which branches and fields have documented permission for new processing. Assign an owner for review, refresh and removal. No new source or embedding permission is assumed.
 3. **Production evidence.** Approve an aggregate-only measurement window and spending ceiling if hosted verification is wanted. Confirm provider quotas, billing rates, hosting resources and the latency objective. A live estimate cannot be reconstructed from mock calls.
-4. **Implementation.** Phase 1 (P1-01 through P1-04) and P2-01 are complete locally. Review the P2-01 FTS recommendation before authorizing P3-01 integration or applying migrations to hosted PostgreSQL. Paid services, embeddings, broad collection, live experiments and deployment remain outside the approved scope.
+4. **Implementation.** Phases 1–3 (P1-01 through P3-01) are complete locally. Review P3-01 results and authorize **P4-01 Release review** before applying migrations `0008`/`0009` to hosted PostgreSQL or rolling out to production. Paid services, embeddings, broad collection and live experiments remain outside the approved scope.
 
 ## Full improvement brief
 

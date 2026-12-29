@@ -7,12 +7,19 @@ import logging
 from math import cos, radians
 import re
 
-from sqlalchemy import or_
+from sqlalchemy import Integer, String, and_, column, or_, select, table, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.config import get_settings
 from backend.database import get_session_factory
 from backend.models import CatalogDish, CatalogRestaurant
+from backend.services.catalog_fts import (
+    FTS_TABLE,
+    build_postgres_fts_query,
+    has_sqlite_fts_table,
+    sanitize_fts_query,
+    tokens_match_porter,
+)
 from backend.services.dish_budget import DishBudget, normalize_portion_text
 from backend.services.menu_index import _dish_key
 from backend.services.recommendation_models import CravingIntent, EvidenceItem, IntentConstraint
@@ -91,6 +98,81 @@ def _format_verified_detail(ingredients: list[str]) -> str:
     return f"Verified ingredients: {', '.join(ingredients)}."
 
 
+def _expand_food_terms(food: list[IntentConstraint]) -> list[str]:
+    terms: list[str] = []
+    seen: set[str] = set()
+    for item in food:
+        key = normalize_portion_text(item.value)
+        for candidate in (key, *_MENU_TERMS.get(key, ())):
+            cleaned = normalize_portion_text(candidate)
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                terms.append(cleaned)
+    return terms
+
+
+def _fetch_food_rows(
+    db, area, today: date, expanded_terms: list[str], fts_enabled: bool
+) -> tuple[list[tuple[CatalogRestaurant, CatalogDish]], bool]:
+    base_query = area.add_columns(CatalogDish).join(
+        CatalogDish, CatalogRestaurant.id == CatalogDish.restaurant_id
+    )
+    if fts_enabled and expanded_terms:
+        expiry_filter = or_(CatalogDish.expires_at.is_(None), CatalogDish.expires_at >= today)
+        dialect = db.get_bind().dialect.name
+        if dialect == "postgresql":
+            pg_query = build_postgres_fts_query(expanded_terms)
+            if pg_query:
+                try:
+                    stmt = (
+                        base_query.where(
+                            expiry_filter,
+                            text("catalog_dishes.search_vector @@ websearch_to_tsquery('english', :fts_q)").bindparams(
+                                fts_q=pg_query
+                            ),
+                        )
+                        .order_by(CatalogDish.slot)
+                        .limit(300)
+                    )
+                    return db.execute(stmt).all(), True
+                except SQLAlchemyError:
+                    db.rollback()
+                    logger.warning("chat_catalog fts_fallback dialect=postgresql")
+        elif dialect == "sqlite":
+            try:
+                if has_sqlite_fts_table(db):
+                    fts_query = sanitize_fts_query(expanded_terms)
+                    if fts_query:
+                        fts_table = table(
+                            FTS_TABLE,
+                            column("restaurant_id", String),
+                            column("slot", Integer),
+                        )
+                        fts_hits = (
+                            select(fts_table.c.restaurant_id, fts_table.c.slot)
+                            .where(text(f"{FTS_TABLE} MATCH :fts_q"))
+                            .params(fts_q=fts_query)
+                            .subquery("fts_hits")
+                        )
+                        stmt = (
+                            base_query.join(
+                                fts_hits,
+                                and_(
+                                    CatalogDish.restaurant_id == fts_hits.c.restaurant_id,
+                                    CatalogDish.slot == fts_hits.c.slot,
+                                ),
+                            )
+                            .where(expiry_filter)
+                            .order_by(CatalogDish.slot)
+                            .limit(300)
+                        )
+                        return db.execute(stmt).all(), True
+            except SQLAlchemyError:
+                db.rollback()
+                logger.warning("chat_catalog fts_fallback dialect=sqlite")
+    return db.execute(base_query.order_by(CatalogDish.slot).limit(300)).all(), False
+
+
 def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> list[dict]:
     constraints = [item for item in intent.constraints if item.polarity == "include"]
     food = [item for item in constraints if item.dimension in _REVIEWABLE_TRAITS]
@@ -102,13 +184,21 @@ def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> 
         return []
 
     today = _today()
-    verified_facts_enabled = getattr(get_settings(), "CATALOG_VERIFIED_FACTS_ENABLED", True)
+    settings = get_settings()
+    verified_facts_enabled = getattr(settings, "CATALOG_VERIFIED_FACTS_ENABLED", True)
+    fts_enabled = getattr(settings, "CATALOG_FTS_ENABLED", True)
     candidates = {}
     strengths = {}
     with get_session_factory()() as db:
         if food:
-            query = area.add_columns(CatalogDish).join(CatalogDish, CatalogRestaurant.id == CatalogDish.restaurant_id)
-            for restaurant, dish in db.execute(query.order_by(CatalogDish.slot).limit(300)):
+            expanded_terms = _expand_food_terms(food)
+            rows, used_fts = _fetch_food_rows(db, area, today, expanded_terms, fts_enabled)
+            matcher = (
+                (lambda value, text_value: tokens_match_porter(value, text_value, _MENU_TERMS))
+                if used_fts
+                else _tokens_match
+            )
+            for restaurant, dish in rows:
                 if dish.expires_at is not None and dish.expires_at < today:
                     continue
                 place = candidates.get(restaurant.id) or _suggestion(restaurant)
@@ -122,9 +212,9 @@ def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> 
                              and item.dimension not in {"price", "cuisine", "venue"}]
                 def matches_food(text: str) -> bool:
                     return all(
-                        item.dimension in _REVIEWABLE_TRAITS | {"other"} and _tokens_match(item.value, text)
+                        item.dimension in _REVIEWABLE_TRAITS | {"other"} and matcher(item.value, text)
                         for item in hard_food
-                    ) and any(_tokens_match(item.value, text) for item in food)
+                    ) and any(matcher(item.value, text) for item in food)
 
                 if budget:
                     matched_prices = []
@@ -157,7 +247,7 @@ def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> 
                     evidence.detail = _format_verified_detail(dish_ingredients) if evidence_labels else ""
                 matched = next((
                     [item.id for item in constraints if item.dimension in _REVIEWABLE_TRAITS | {"other"}
-                     and _tokens_match(item.value, text)]
+                     and matcher(item.value, text)]
                     for text in evidence_labels
                 ), [])
                 if not matched:

@@ -15,6 +15,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from backend.database import get_engine
 from backend.models import CatalogDish, CatalogDishWithdrawal, CatalogMenuCheck, CatalogRestaurant
+from backend.services.catalog_fts import build_fts_index, has_sqlite_fts_table
 from backend.services.menu_index import MAX_DISHES_PER_FAMILY, MAX_DISHES_PER_RESTAURANT, _dish_family, _dish_key
 from scripts.import_restaurant_catalog import REFRESH_LOCK, SNAPSHOT, read_catalog_rows
 
@@ -281,6 +282,9 @@ def import_index(
             connection.execute(delete(dishes).where(dishes.c.restaurant_id == restaurant_id))
             if allowed_rows:
                 connection.execute(dishes.insert(), allowed_rows)
+
+    if connection.dialect.name == "sqlite" and has_sqlite_fts_table(connection):
+        build_fts_index(connection)
 
 
 def main() -> None:
