@@ -1,0 +1,172 @@
+{
+  "today": "2026-12-29",
+  "radius_meters": 3000,
+  "cases": [
+    {
+      "id": "ex01",
+      "family": "exact_dish",
+      "query": "Spicy Boat Noodles near Wellesley",
+      "center": [43.6631, -79.3841],
+      "terms": ["spicy boat noodles"],
+      "expected_dishes": [["osm:node:1157114350", "spicy boat noodles"]]
+    },
+    {
+      "id": "ex02",
+      "family": "exact_dish",
+      "query": "Masala Dosa near Square One",
+      "center": [43.5914, -79.6355],
+      "terms": ["masala dosa"],
+      "expected_dishes": [["osm:node:4203487489", "masala dosa"]]
+    },
+    {
+      "id": "ex03",
+      "family": "exact_dish",
+      "query": "Halibut Fish and Chips near Royal York",
+      "center": [43.6471, -79.5133],
+      "terms": ["halibut fish and chips"],
+      "expected_dishes": [["osm:node:2021650360", "halibut fish and chips"]]
+    },
+    {
+      "id": "ex04",
+      "family": "exact_dish",
+      "query": "Special Beef Pho near Dixie and Dundas",
+      "center": [43.6056, -79.5890],
+      "terms": ["special beef pho"],
+      "expected_dishes": [["osm:way:77039702", "special beef pho"]]
+    },
+    {
+      "id": "ib01",
+      "family": "ingredient_budget",
+      "query": "A salad with mozzarella under $12 near Dixie and the QEW",
+      "center": [43.5860, -79.5753],
+      "terms": ["salad", "mozzarella"],
+      "budget": true,
+      "expected_dishes": [["osm:node:13668069846", "caprese salad"]]
+    },
+    {
+      "id": "ib02",
+      "family": "ingredient_budget",
+      "query": "Pork dumplings under $10 near Erindale",
+      "center": [43.5735, -79.6509],
+      "terms": ["pork", "dumplings"],
+      "budget": true,
+      "expected_dishes": [["osm:node:3748566733", "gyoza"]]
+    },
+    {
+      "id": "ib03",
+      "family": "ingredient_budget",
+      "query": "Three-piece deep-fried gyoza under $9 near Erindale",
+      "center": [43.5780, -79.6520],
+      "terms": ["gyoza"],
+      "budget": true,
+      "expected_dishes": [["osm:node:3748566733", "gyoza"]]
+    },
+    {
+      "id": "ib04",
+      "family": "ingredient_budget",
+      "query": "12-inch pepperoni pizza at most $14.25 in Lakeview",
+      "center": [43.5810, -79.5750],
+      "terms": ["pepperoni pizza"],
+      "budget": true,
+      "expected_dishes": [["osm:node:13668069846", "pepperoni pizza"]]
+    },
+    {
+      "id": "ma01",
+      "family": "morphological_alias",
+      "query": "Braising beef rendang near Queen West",
+      "center": [43.6463, -79.4197],
+      "terms": ["braising", "beef", "rendang"],
+      "expected_dishes": [["osm:node:14000002801", "rendang braised beef"]]
+    },
+    {
+      "id": "ma02",
+      "family": "morphological_alias",
+      "query": "Roast chicken with rice near Dixie and Dundas",
+      "center": [43.6056, -79.5890],
+      "terms": ["roast", "chicken", "rice"],
+      "expected_dishes": [["osm:way:77039702", "roasted chicken with rice"]]
+    },
+    {
+      "id": "ma03",
+      "family": "morphological_alias",
+      "query": "Potatoes bonda near Square One",
+      "center": [43.5914, -79.6355],
+      "terms": ["potatoes", "bonda"],
+      "expected_dishes": [["osm:node:4203487489", "potato bonda"]]
+    },
+    {
+      "id": "ma04",
+      "family": "morphological_alias",
+      "query": "Fries calamari near Port Credit",
+      "center": [43.5520, -79.5856],
+      "terms": ["fries", "calamari"],
+      "expected_dishes": [["osm:node:1313004755", "fried calamari"]]
+    },
+    {
+      "id": "dt01",
+      "family": "dense_truncation",
+      "query": "A salad with mozzarella under $12 near Dixie and the QEW",
+      "center": [43.5860, -79.5753],
+      "terms": ["salad", "mozzarella"],
+      "budget": true,
+      "dense_filler_branches": 100,
+      "expected_dishes": [["osm:node:13668069846", "caprese salad"]]
+    },
+    {
+      "id": "dt02",
+      "family": "dense_truncation",
+      "query": "Pork dumplings under $10 near Erindale",
+      "center": [43.5735, -79.6509],
+      "terms": ["pork", "dumplings"],
+      "budget": true,
+      "dense_filler_branches": 100,
+      "expected_dishes": [["osm:node:3748566733", "gyoza"]]
+    },
+    {
+      "id": "dt03",
+      "family": "dense_truncation",
+      "query": "Spicy Boat Noodles near College",
+      "center": [43.6531, -79.3841],
+      "terms": ["spicy boat noodles"],
+      "dense_filler_branches": 100,
+      "expected_dishes": [["osm:node:1157114350", "spicy boat noodles"]]
+    },
+    {
+      "id": "nc01",
+      "family": "negative_control",
+      "query": "Grilled six-piece gyoza under $15 near Erindale",
+      "center": [43.5735, -79.6509],
+      "terms": ["gyoza"],
+      "budget": true,
+      "expected_dishes": []
+    },
+    {
+      "id": "nc02",
+      "family": "negative_control",
+      "query": "16-inch pepperoni pizza under $15 in Lakeview",
+      "center": [43.5812, -79.5746],
+      "terms": ["pepperoni pizza"],
+      "budget": true,
+      "expected_dishes": []
+    },
+    {
+      "id": "nc03",
+      "family": "negative_control",
+      "query": "Salad without peanuts under $15 near Dixie and the QEW",
+      "center": [43.5860, -79.5753],
+      "terms": ["salad"],
+      "exclusions": ["peanuts"],
+      "budget": true,
+      "expected_dishes": []
+    },
+    {
+      "id": "nc04",
+      "family": "negative_control",
+      "query": "Spicy Boat Noodles near Wellesley",
+      "center": [43.6631, -79.3841],
+      "terms": ["spicy boat noodles"],
+      "today_override": "2027-02-20",
+      "expected_dishes": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 1 · [Roadmap and current status](#roadmap) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 2 · [Roadmap and current status](#roadmap) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -360,11 +360,44 @@ python -m scripts.evaluate_chat_catalog
 python -m scripts.evaluate_recommendations
 ```
 
+## P2-01 retrieval comparison
+
+**Complete · Verified and reviewed locally.** The full Python suite finished with **419 passed, 0 failed and 0 expected failures** in 23.02 seconds (15 new tests in [tests/test_p201_retrieval_comparison.py](../tests/test_p201_retrieval_comparison.py)). Production `/chat` behavior is unchanged; all experimental retrieval arms live in [backend/services/retrieval_experiments.py](../backend/services/retrieval_experiments.py) and are evaluated offline by [scripts/evaluate_retrieval_comparison.py](../scripts/evaluate_retrieval_comparison.py).
+
+**What was compared.** Three isolated local retrieval arms ran against the exact same approved Phase 1 corpus, 90-day TTL expiry filter, option-scoped ingredient rules, fail-closed hard exclusions and fixed Phase 1 ranker:
+- `baseline`: current `chat_catalog` (`ORDER BY distance_squared, restaurant.id, slot LIMIT 300` + Python `_tokens_match`).
+- `sql_pushdown`: pushes expiry and normalized term/alias predicates into SQL before the 300-row scan cap.
+- `fts`: isolated SQLite FTS5 virtual table (`catalog_dishes_fts`, `tokenize='porter unicode61'`, 48 rows / 1,944 text bytes, excluding active withdrawal tombstones) joined with area and expiry filters before the 300-row cap, paired with a documented PostgreSQL `tsvector` + GIN DDL/query specification (`POSTGRES_FTS_SPEC`) for P3-01 rehearsal.
+
+### Paired benchmark results
+
+On the **34-case historical replay**, all three arms matched identically: **18/34 recommendations**, **17/34 with official menu evidence**, and **zero displaced verified venues**.
+
+On the **19-case P2-01 query-family & truncation suite** ([evaluation/p201_retrieval_cases.json](../evaluation/p201_retrieval_cases.json), 15 answerable + 4 negative controls, 5 timed iterations per case):
+
+| Arm | Recall@20 | MRR | Truncation (`@300` / `@4` / `@3`) | Neg-Control FP | Latency p50 / p95 (ms) |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `baseline` | 0.5333 (8/15) | 0.5333 | 3 / 0 / 0 | 0 | 1.43 / 20.24 |
+| `sql_pushdown` | 0.7333 (11/15) | 0.7333 | 0 / 0 / 0 | 0 | 2.11 / 6.05 |
+| `fts` | **1.0000 (15/15)** | **1.0000** | **0 / 0 / 0** | **0** | **1.19 / 2.41** |
+
+- **By family (`hits_at_20 / answerable`):** `exact_dish` 4/4 across all arms; `ingredient_budget` 4/4 across all arms; `morphological_alias` (`braising`↔`braised`, `roast`↔`roasted`, `potatoes`↔`potato`, `fries`↔`fried`) 0/4 on `baseline` and `sql_pushdown` vs **4/4 on `fts`**; `dense_truncation` (400 closer non-matching filler rows) 0/3 on `baseline` (all 3 lost at `@300`) vs **3/3 on `sql_pushdown` and `fts`**; `negative_control` (over-budget `m06`/`p02`, hard exclusion, expired dish) **0 false positives** across all arms.
+- **Query plans:** SQLite `EXPLAIN QUERY PLAN` confirms `baseline` and `sql_pushdown` scan `ix_catalog_restaurants_lat_lng` then `catalog_dishes`, whereas `fts` drives from `catalog_dishes_fts` (`VIRTUAL TABLE INDEX 0:M7`) before joining `catalog_restaurants` and `catalog_dishes` by primary key, cutting dense p95 latency from ~20 ms to ~2.4 ms.
+
+**Recommendation for P3-01.** Promote **Full-Text Search** (`fts`: PostgreSQL `tsvector` + GIN with a read feature flag and deterministic fallback, keeping mandatory Python option-scoped verification, live supplementation and deterministic explanations). No embeddings, pgvector or LLM generation are justified on current evidence.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/test_p201_retrieval_comparison.py
+python -m pytest -q -p no:cacheprovider -rx tests
+python -m scripts.evaluate_retrieval_comparison
+python -m scripts.evaluate_chat_catalog
+```
+
 ## Roadmap
 
-**Phase 1 (P1-01 through P1-04) is complete and verified locally.** P1-01 recorded seven reproducible failures, P1-02 resolved four dish/exclusion defects, P1-03 resolved three distance/session-budget defects, and P1-04 added approved dish facts, 90-day expiry, withdrawal tombstones and rehearsed additive migration `0008`. The Python suite now has **404 passing tests and zero expected failures**. On the 34-query offline replay, merged coverage rose to 18 recommendations (17 with menu evidence) with zero displaced venues. Hosted behavior, production migration application and live model accuracy remain unverified.
+**Phase 1 (P1-01 through P1-04) and P2-01 are complete and verified locally.** P1-01 through P1-04 resolved all seven Phase 0 defects, added approved dish facts, 90-day TTL and withdrawal tombstones. P2-01 compared `baseline`, `sql_pushdown` and `fts` offline on identical Phase 1 gates, showing `fts` eliminates dense 300-row truncation losses, recovers morphological variants (Recall@20 `1.0000` vs `0.5333` baseline) and reduces dense p95 latency with zero false positives. The Python suite now has **419 passing tests and zero expected failures**.
 
-**P2-01 (Retrieval comparison) is next and remains proposed.** P2-01 and later packages have not started.
+**P3-01 (Conditional integration — FTS read path behind feature flag) is next and remains proposed.** P3-01 and later packages have not started.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
@@ -372,7 +405,7 @@ python -m scripts.evaluate_recommendations
 | P1-02 · Dish verification · **Complete** | Enforce joint dish evidence and explicit exclusions without retuning scores. | [Verification and comparison](#p1-02-dish-verification) cover both assessment paths and all historical replay results. | No schema change. Roll back the parser, helper, ranker and pipeline together if needed. Retain regression tests and block unverified exclusion responses. |
 | P1-03 · Session constraints · **Complete** | Separate distance and price, carry explicit limits across turns and respect corrections. No permanent preference writes. | [Verification and review](#p1-03-session-constraints) cover units, bounds intersection, reset, channel, portion, rollback flag and all nine turn cases. | Session-scoped only. Disable `SESSION_CONSTRAINTS_ENABLED` independently to roll back to single-turn budget parsing. |
 | P1-04 · Approved evidence · **Complete** | Extended schema, importer and read path for verified facts, 90-day TTL and withdrawal tombstones across the 12 reviewed branches. No automated expansion. | [Verification and review](#p1-04-approved-evidence) cover disposable migration rehearsal, expiry, idempotence, withdrawal, option scoping and `m02`/`m05` recovery. | Additive Alembic migration `0008` rehearsed locally (not applied to production). Disable `CATALOG_VERIFIED_FACTS_ENABLED` independently to roll back to name-only matching. |
-| P2-01 · Retrieval comparison, after reviewed P1 packages | Compare SQL and full text with the fixed ranker. Exclude live bypass and paid embeddings. | Paired report by query family, including truncation losses, query plans and cost. | Isolated indexes only. Revert the read flag before removing experimental indexes. |
+| P2-01 · Retrieval comparison · **Complete** | Compared `baseline`, `sql_pushdown` and `fts` offline with the fixed ranker. Excluded live bypass, embeddings and production `/chat` changes. | [Paired benchmark report](#p2-01-retrieval-comparison) covers 34 historical cases, 5 query families, 300-row truncation losses, query plans and latency. | Isolated offline index only. Zero runtime `/chat` changes; PostgreSQL `tsvector`/GIN DDL documented for P3-01 rehearsal. |
 | P3-01 · Conditional integration, after P2-01 decision | Integrate only the winning method. Split semantic retrieval and generated explanations into separate approvals if justified. | Validate citations, outages, fallback and new blind cases. | Separate flags and versioned indexes. Revert to the reviewed merged path. |
 | P4-01 · Release review, after P3-01 | Check security, quota accounting, hosted capacity, monitoring and rollback before a limited rollout. | Require authorized shadow results, cost reconciliation, restore rehearsal and owner release approval. | No duplicate paid calls without budget approval. Stop on violations, unexpected cost or degraded service. |
 | P5-01 · Optional follow-up, after stable P4 results | Consider adaptive routing, diversity and consented personalization separately. | Each needs a documented residual problem and independent lift. | No expansion of retention or geography by default. Disable each experiment independently. |
@@ -400,7 +433,7 @@ Phase 0 supports a direction and a small next step. The following decisions rema
 1. **Product policy.** Confirm how strict exclusions, uncertain ingredients, distance versus viewport, currency and freshness should be communicated. Default to explicit uncertainty when evidence is missing.
 2. **Data rights.** Identify which branches and fields have documented permission for new processing. Assign an owner for review, refresh and removal. No new source or embedding permission is assumed.
 3. **Production evidence.** Approve an aggregate-only measurement window and spending ceiling if hosted verification is wanted. Confirm provider quotas, billing rates, hosting resources and the latency objective. A live estimate cannot be reconstructed from mock calls.
-4. **Implementation.** Phase 1 (P1-01 through P1-04) is complete locally. Review the P1-04 results before authorizing P2-01 or applying migration `0008` to hosted PostgreSQL. Paid services, broad collection, live experiments and deployment remain outside the approved scope.
+4. **Implementation.** Phase 1 (P1-01 through P1-04) and P2-01 are complete locally. Review the P2-01 FTS recommendation before authorizing P3-01 integration or applying migrations to hosted PostgreSQL. Paid services, embeddings, broad collection, live experiments and deployment remain outside the approved scope.
 
 ## Full improvement brief
 
