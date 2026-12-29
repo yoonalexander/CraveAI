@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 import logging
 from math import cos, radians
 import re
@@ -9,6 +10,7 @@ import re
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.config import get_settings
 from backend.database import get_session_factory
 from backend.models import CatalogDish, CatalogRestaurant
 from backend.services.dish_budget import DishBudget, normalize_portion_text
@@ -61,6 +63,34 @@ def _tag_evidence(place: dict, matched: list[str]) -> dict:
     ).model_dump()
 
 
+def _today() -> date:
+    return date.today()
+
+
+def _verified_ingredients_for_option(dish: CatalogDish, option: str | None, enabled: bool) -> list[str]:
+    if not enabled or not isinstance(dish.verified_facts, dict):
+        return []
+    items: list[str] = []
+    seen: set[str] = set()
+    for source in (
+        dish.verified_facts.get("ingredients") or (),
+        (dish.verified_facts.get("option_ingredients") or {}).get(option, ()) if option is not None else (),
+    ):
+        for raw in source:
+            value = str(raw).strip()
+            key = value.lower()
+            if value and key not in seen:
+                seen.add(key)
+                items.append(value)
+    return items
+
+
+def _format_verified_detail(ingredients: list[str]) -> str:
+    if not ingredients:
+        return ""
+    return f"Verified ingredients: {', '.join(ingredients)}."
+
+
 def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> list[dict]:
     constraints = [item for item in intent.constraints if item.polarity == "include"]
     food = [item for item in constraints if item.dimension in _REVIEWABLE_TRAITS]
@@ -71,16 +101,19 @@ def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> 
     if hard_exclusion or (not food and not metadata_only):
         return []
 
+    today = _today()
+    verified_facts_enabled = getattr(get_settings(), "CATALOG_VERIFIED_FACTS_ENABLED", True)
     candidates = {}
     strengths = {}
     with get_session_factory()() as db:
         if food:
             query = area.add_columns(CatalogDish).join(CatalogDish, CatalogRestaurant.id == CatalogDish.restaurant_id)
             for restaurant, dish in db.execute(query.order_by(CatalogDish.slot).limit(300)):
+                if dish.expires_at is not None and dish.expires_at < today:
+                    continue
                 place = candidates.get(restaurant.id) or _suggestion(restaurant)
                 if not candidate_matches_venue_constraints(intent, place):
                     continue
-                label = normalize_portion_text(dish.name)
                 evidence = EvidenceItem(
                     id="pending", kind="official_menu", label=dish.name, source_url=dish.source_url,
                     quality=1, prices=dish.prices, price_channel=dish.channel,
@@ -93,16 +126,35 @@ def _load_candidates(intent: CravingIntent, area, budget: DishBudget | None) -> 
                         for item in hard_food
                     ) and any(_tokens_match(item.value, text) for item in food)
 
-                evidence_labels = [label] if matches_food(label) else []
                 if budget:
-                    evidence.prices = [
-                        price for price in evidence.prices
-                        if budget.accepts(price, dish.name, dish.channel)
-                        and matches_food(normalize_portion_text(f"{dish.name} {price.option or ''}"))
-                    ]
-                    evidence_labels = [
-                        normalize_portion_text(f"{dish.name} {price.option or ''}") for price in evidence.prices
-                    ]
+                    matched_prices = []
+                    evidence_labels = []
+                    detail_ingredients: list[str] = []
+                    seen_detail: set[str] = set()
+                    for price in evidence.prices:
+                        if not budget.accepts(price, dish.name, dish.channel):
+                            continue
+                        option_ingredients = _verified_ingredients_for_option(
+                            dish, price.option, verified_facts_enabled
+                        )
+                        combined_text = normalize_portion_text(
+                            f"{dish.name} {price.option or ''} {' '.join(option_ingredients)}"
+                        )
+                        if matches_food(combined_text):
+                            matched_prices.append(price)
+                            evidence_labels.append(combined_text)
+                            for ingredient in option_ingredients:
+                                key = ingredient.lower()
+                                if key not in seen_detail:
+                                    seen_detail.add(key)
+                                    detail_ingredients.append(ingredient)
+                    evidence.prices = matched_prices
+                    evidence.detail = _format_verified_detail(detail_ingredients)
+                else:
+                    dish_ingredients = _verified_ingredients_for_option(dish, None, verified_facts_enabled)
+                    label = normalize_portion_text(f"{dish.name} {' '.join(dish_ingredients)}")
+                    evidence_labels = [label] if matches_food(label) else []
+                    evidence.detail = _format_verified_detail(dish_ingredients) if evidence_labels else ""
                 matched = next((
                     [item.id for item in constraints if item.dimension in _REVIEWABLE_TRAITS | {"other"}
                      and _tokens_match(item.value, text)]

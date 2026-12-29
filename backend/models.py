@@ -67,6 +67,18 @@ class CatalogDish(Base):
     checked_on: Mapped[date] = mapped_column(Date)
     channel: Mapped[str] = mapped_column(String(20))
     prices: Mapped[list] = mapped_column(JSON)
+    expires_at: Mapped[date | None] = mapped_column(Date)
+    verified_facts: Mapped[dict | None] = mapped_column(JSON)
+    provenance: Mapped[dict | None] = mapped_column(JSON)
+
+
+class CatalogDishWithdrawal(Base):
+    __tablename__ = "catalog_dish_withdrawals"
+
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("catalog_restaurants.id"), primary_key=True)
+    dish_key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    withdrawn_on: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(160))
 
 
 class Profile(Base):

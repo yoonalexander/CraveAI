@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 1 · [Roadmap and current status](#roadmap) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 1 · [Roadmap and current status](#roadmap) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -326,18 +326,52 @@ python -m scripts.evaluate_chat_catalog
 python -m scripts.evaluate_recommendations
 ```
 
+## P1-04 approved evidence
+
+**Complete · Verified and reviewed locally.** The full Python suite finished with **404 passed, 0 failed and 0 expected failures** in 24.34 seconds. Nine new tests in [tests/test_p104_approved_evidence.py](../tests/test_p104_approved_evidence.py) cover additive migration rehearsal, 90-day TTL enforcement, withdrawal tombstones, idempotence, option-scoped ingredient isolation and feature-flag rollback.
+
+**What changed.** Additive Alembic migration [0008_catalog_dish_evidence.py](../backend/migrations/versions/0008_catalog_dish_evidence.py) and [models](../backend/models.py) add nullable `expires_at`, `verified_facts` and `provenance` columns to `catalog_dishes` and create `catalog_dish_withdrawals` (with PostgreSQL RLS and restricted grants, plus a clean downgrade).
+
+The [importer](../scripts/import_catalog_menus.py) defaults `expires_at` to `checked_on + 90 days`, validates structured `verified_facts` (both dish-level `ingredients` and option-scoped `option_ingredients` matched against declared price keys), computes a deterministic SHA-256 `content_hash` in `provenance`, and supports explicit `withdrawn` entries that hard-delete matching rows from `catalog_dishes` and record tombstones blocking stale re-insertion (`withdrawn_on >= checked_on`).
+
+The [reviewed seed](../data/gta-menu-reviewed.json) remains limited to the 12 reviewed branches (48 dishes) with approved factual ingredient tags added for Mama Molinaro's `Caprese Salad` (`tomatoes`, `mozzarella`, `basil`) and Kamen Ramen's `Gyoza` (option-scoped `pork` on the three pork options and `vegetable` on `"Deep-fried vegetable 6 pieces"`, preventing cross-option leakage).
+
+The [catalog read path](../backend/services/chat_catalog.py) excludes expired rows (`expires_at < today`), matches option-scoped verified ingredients behind `CATALOG_VERIFIED_FACTS_ENABLED` in [config](../backend/config.py) (default `True`), formats verified ingredients into `EvidenceItem.detail` for downstream ranking, and preserves P1-02's fail-closed exclusion guard.
+
+### Evidence review
+
+| Baseline gap | P1-04 outcome |
+| --- | --- |
+| `m02` mozzarella salad under CA$12 missed due to missing ingredient fact | Recovered (`Caprese Salad`, Regular, CA$11.99, Mama Molinaro's) via approved `verified_facts`. Abstains when `CATALOG_VERIFIED_FACTS_ENABLED=False`. |
+| `m05` pork dumplings under CA$10 missed due to missing option ingredient | Recovered (`Gyoza`, Deep-fried 3 pieces, CA$8.00, Kamen) via option-scoped `verified_facts`; `"Deep-fried vegetable 6 pieces"` never inherits `pork`. |
+| Negative controls `m06` and `p02` | Both still abstain on price. |
+| Expiry, idempotence, withdrawal and migration rollback | Verified on disposable SQLite (`0007` → `0008` → `0007` → `0008`), expired rows filtered, tombstones purge and block stale re-import. |
+
+### Results and limits
+
+On the 34-query [catalog replay](../scripts/evaluate_chat_catalog.py), the merged path rose from **16 to 18 recommendations** and from **15 to 17 matches with official menu evidence** (`m02` and `m05` recovered), with zero displaced verified venues; baseline remained 6 / 6. The [20-case synthetic benchmark](../scripts/evaluate_recommendations.py) retained 0.6667 Precision@3, 1.0 Recall@3 and NDCG@3 and 0.0 unsupported claim rate.
+
+**Limits.** Coverage remains 12 reviewed branches; no automated crawling, embeddings or production database migrations were run. Migration `0008` has been rehearsed locally on SQLite and has not yet been applied to hosted PostgreSQL.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/test_p104_approved_evidence.py tests/test_p101_catalog.py tests/test_catalog_menu_import.py tests/test_chat_catalog.py
+python -m pytest -q -p no:cacheprovider -rx tests
+python -m scripts.evaluate_chat_catalog
+python -m scripts.evaluate_recommendations
+```
+
 ## Roadmap
 
-**P1-01, P1-02 and P1-03 are complete and verified locally.** P1-01 recorded seven reproducible failures. P1-02 resolved four by checking required traits on one dish, rejecting unknown or contradictory ingredient evidence and recognizing explicit negation. P1-03 resolved the remaining three by separating distance and currency units, intersecting typed radii with map bounds and carrying explicit session constraints across turns. The Python suite now has **395 passing tests and zero expected failures**. The 34-query offline replay retained every previously displayed branch and dish. Hosted behavior and live model accuracy remain unverified.
+**Phase 1 (P1-01 through P1-04) is complete and verified locally.** P1-01 recorded seven reproducible failures, P1-02 resolved four dish/exclusion defects, P1-03 resolved three distance/session-budget defects, and P1-04 added approved dish facts, 90-day expiry, withdrawal tombstones and rehearsed additive migration `0008`. The Python suite now has **404 passing tests and zero expected failures**. On the 34-query offline replay, merged coverage rose to 18 recommendations (17 with menu evidence) with zero displaced venues. Hosted behavior, production migration application and live model accuracy remain unverified.
 
-**P1-04 is next and remains proposed pending source and owner review.** P1-04 and later packages have not started.
+**P2-01 (Retrieval comparison) is next and remains proposed.** P2-01 and later packages have not started.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
 | P1-01 · Baseline fixtures · **Complete** | Added three fixture files and three test modules. No runtime changes or real user data. | [Results and review](#p1-01-baseline-results) cover known failures, successes and appropriate abstentions. | Local only. Revert the six additions to remove the tests. The Phase 0 report remains above. |
 | P1-02 · Dish verification · **Complete** | Enforce joint dish evidence and explicit exclusions without retuning scores. | [Verification and comparison](#p1-02-dish-verification) cover both assessment paths and all historical replay results. | No schema change. Roll back the parser, helper, ranker and pipeline together if needed. Retain regression tests and block unverified exclusion responses. |
 | P1-03 · Session constraints · **Complete** | Separate distance and price, carry explicit limits across turns and respect corrections. No permanent preference writes. | [Verification and review](#p1-03-session-constraints) cover units, bounds intersection, reset, channel, portion, rollback flag and all nine turn cases. | Session-scoped only. Disable `SESSION_CONSTRAINTS_ENABLED` independently to roll back to single-turn budget parsing. |
-| P1-04 · Approved evidence, after P1-01 and source review | Extend the importer and evidence model for verified facts, dates and withdrawal. Limit the pilot to reviewed branches. No automated expansion. | Verify source permissions and branch identity. Demonstrate expiry, idempotence, removal and rollback. Recover the two positives only if evidence supports them. | Review labor and storage estimate required. Use an additive Alembic migration only if justified. Rehearse on a disposable copy, retain old reads and purge withdrawn data. |
+| P1-04 · Approved evidence · **Complete** | Extended schema, importer and read path for verified facts, 90-day TTL and withdrawal tombstones across the 12 reviewed branches. No automated expansion. | [Verification and review](#p1-04-approved-evidence) cover disposable migration rehearsal, expiry, idempotence, withdrawal, option scoping and `m02`/`m05` recovery. | Additive Alembic migration `0008` rehearsed locally (not applied to production). Disable `CATALOG_VERIFIED_FACTS_ENABLED` independently to roll back to name-only matching. |
 | P2-01 · Retrieval comparison, after reviewed P1 packages | Compare SQL and full text with the fixed ranker. Exclude live bypass and paid embeddings. | Paired report by query family, including truncation losses, query plans and cost. | Isolated indexes only. Revert the read flag before removing experimental indexes. |
 | P3-01 · Conditional integration, after P2-01 decision | Integrate only the winning method. Split semantic retrieval and generated explanations into separate approvals if justified. | Validate citations, outages, fallback and new blind cases. | Separate flags and versioned indexes. Revert to the reviewed merged path. |
 | P4-01 · Release review, after P3-01 | Check security, quota accounting, hosted capacity, monitoring and rollback before a limited rollout. | Require authorized shadow results, cost reconciliation, restore rehearsal and owner release approval. | No duplicate paid calls without budget approval. Stop on violations, unexpected cost or degraded service. |
@@ -366,7 +400,7 @@ Phase 0 supports a direction and a small next step. The following decisions rema
 1. **Product policy.** Confirm how strict exclusions, uncertain ingredients, distance versus viewport, currency and freshness should be communicated. Default to explicit uncertainty when evidence is missing.
 2. **Data rights.** Identify which branches and fields have documented permission for new processing. Assign an owner for review, refresh and removal. No new source or embedding permission is assumed.
 3. **Production evidence.** Approve an aggregate-only measurement window and spending ceiling if hosted verification is wanted. Confirm provider quotas, billing rates, hosting resources and the latency objective. A live estimate cannot be reconstructed from mock calls.
-4. **Implementation.** Review the P1-03 results before authorizing further packages. Paid services, migrations, broad collection, live experiments and deployment remain outside the approved scope.
+4. **Implementation.** Phase 1 (P1-01 through P1-04) is complete locally. Review the P1-04 results before authorizing P2-01 or applying migration `0008` to hosted PostgreSQL. Paid services, broad collection, live experiments and deployment remain outside the approved scope.
 
 ## Full improvement brief
 

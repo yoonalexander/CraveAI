@@ -98,17 +98,13 @@ def test_reviewed_dish_claims(cases, dishes, case_id):
             return
         if "at_most" in expected:
             assert amount <= expected["at_most"]
-        if "missing_ingredient" in expected:
-            # The older fixture documents the opportunity, but its extra detail
-            # isn't available to the strict-price path in the reviewed seed.
-            ingredient = expected["missing_ingredient"]
-            pilot = json.loads(DATA.read_text(encoding="utf-8"))
-            historical = next(item for venue in pilot["restaurants"] if venue["id"] == branch
-                              for item in venue["dishes"] if item["name"] == name)
-            assert ingredient in historical["detail"].lower()
-            assert ingredient not in f"{name} {option}".lower()
-            assert cards == [], "Do not infer missing ingredient facts from a dish name"
-            return
+        if "verified_ingredient" in expected:
+            ingredient = expected["verified_ingredient"]
+            facts = dish.get("verified_facts") or {}
+            option_ingredients = (facts.get("option_ingredients") or {}).get(option, [])
+            verified = [item.lower() for item in (facts.get("ingredients") or []) + option_ingredients]
+            assert ingredient.lower() in verified
+            assert ingredient.lower() not in f"{name} {option}".lower()
 
     assert row["merged"]["catalog_candidates"] > 0
     card, = cards

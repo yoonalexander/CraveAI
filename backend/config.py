@@ -120,6 +120,9 @@ class Config:
     CHAT_CATALOG_PILOT_ENABLED: bool = field(
         default_factory=lambda: _env_bool("CHAT_CATALOG_PILOT_ENABLED", True)
     )
+    CATALOG_VERIFIED_FACTS_ENABLED: bool = field(
+        default_factory=lambda: _env_bool("CATALOG_VERIFIED_FACTS_ENABLED", True)
+    )
     SESSION_CONSTRAINTS_ENABLED: bool = field(
         default_factory=lambda: _env_bool("SESSION_CONSTRAINTS_ENABLED", True)
     )

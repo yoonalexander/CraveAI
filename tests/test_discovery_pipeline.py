@@ -282,10 +282,11 @@ def test_discovery_migration_upgrade_and_downgrade_on_an_isolated_database():
     from alembic.config import Config
     from sqlalchemy import inspect
     from backend.database import get_engine
-    from backend.models import CatalogDish, CatalogMenuCheck, CatalogRestaurant
+    from backend.models import CatalogDish, CatalogDishWithdrawal, CatalogMenuCheck, CatalogRestaurant
     engine = get_engine()
     # Only new test tables are dropped; the fixture DB belongs to this test.
     DiscoverySignal.__table__.drop(engine); DiscoveryRefresh.__table__.drop(engine)
+    CatalogDishWithdrawal.__table__.drop(engine)
     CatalogDish.__table__.drop(engine)
     CatalogMenuCheck.__table__.drop(engine)
     CatalogRestaurant.__table__.drop(engine)

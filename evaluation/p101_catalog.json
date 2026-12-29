@@ -18,12 +18,12 @@
   "m02": {
     "branch": "osm:node:13668069846", "dish": "Caprese Salad",
     "option": "Regular", "cad_cents": 1199, "channel": "published_menu", "under": 1200,
-    "missing_ingredient": "mozzarella"
+    "verified_ingredient": "mozzarella"
   },
   "m05": {
     "branch": "osm:node:3748566733", "dish": "Gyoza",
     "option": "Deep-fried 3 pieces", "cad_cents": 800, "channel": "dine_in", "under": 1000,
-    "missing_ingredient": "pork"
+    "verified_ingredient": "pork"
   },
   "m06": {
     "branch": "osm:node:3748566733", "dish": "Gyoza",
