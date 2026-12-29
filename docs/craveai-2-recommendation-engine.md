@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 1 · [Roadmap and current status](#roadmap) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 1 · [Roadmap and current status](#roadmap) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -295,17 +295,48 @@ python -m scripts.evaluate_chat_catalog
 python -m scripts.evaluate_recommendations
 ```
 
+## P1-03 session constraints
+
+**Complete · Verified and reviewed locally.** The full Python suite finished with **395 passed, 0 failed and 0 expected failures** in 29.83 seconds. All nine regression cases in [tests/test_p101_turns.py](../tests/test_p101_turns.py) now run as ordinary passing assertions, alongside dedicated unit and pipeline tests in [tests/test_session_constraints.py](../tests/test_session_constraints.py).
+
+**What changed.** The [budget parser](../backend/services/dish_budget.py) now excludes distance (`km`, `kilometres`, `kilometers`, `m`, `metres`, `meters`, `mi`, `miles`, `blocks`, `ft`, `feet`, `yards`), time and portion/count units from both before- and after-amount budget patterns, and exposes `parse_dish_portions` and `parse_dish_channel` for partial follow-up updates.
+
+A new [session constraints resolver](../backend/services/session_constraints.py) folds user-authored turns oldest-to-newest without writing permanent preferences. It strips `ASSISTANT:` messages, older context summaries and `SECONDARY PERSONALIZATION DATA` before parsing. Explicit budget caps, strict/inclusive bounds, portions, ordering channels and typed distances carry across follow-up turns such as “Closer to me” until replaced, explicitly cleared (“no price limit”, “any distance”, “dine in or takeout”) or reset (“start over”).
+
+The [pipeline](../backend/services/rag_pipeline.py) intersects any active typed distance with both the map radius and viewport bounds before provider and catalog retrieval, and enforces a shared final area filter across merged candidates prior to live menu enrichment. `SESSION_CONSTRAINTS_ENABLED` in [config](../backend/config.py) defaults to `True` and disables the resolver independently for rollback.
+
+### Evidence review
+
+| Baseline defect | P1-03 outcome |
+| --- | --- |
+| “Something within 3 kilometres.” parsed as CA$3 cap | Returns no budget, preserves live menu enrichment and parses a 3,000 m inclusive distance constraint. Explicit “Soup within CA$3.” still enforces the CA$3 cap. |
+| 3 km request inside 5 km map admitted a ~3.89 km branch | Intersects typed radius with map radius/bounds in both directions and filters out-of-radius branches before menu fetches. |
+| Follow-up “Closer to me” dropped CA$15 burger cap | Retains the CA$15 strict cap across turns, rejecting the CA$27 burger until explicitly replaced (“at most CA$27”) or cleared (“start over” / “no price limit”). |
+
+### Results and limits
+
+The paired 34-query [catalog replay](../scripts/evaluate_chat_catalog.py) retained every previously displayed branch and dish: baseline returned 6 recommendations (6 with menu evidence) and merged returned 16 (15 with menu evidence), with zero displaced verified venues. The [20-case synthetic benchmark](../scripts/evaluate_recommendations.py) retained 0.6667 Precision@3, 1.0 Recall@3 and NDCG@3 and 0.0 unsupported claim rate.
+
+**Limits.** Turn parsing uses deterministic English phrase rules over the bounded session transcript (`context_messages`). Ambiguous natural-language refinements outside these patterns remain unparsed rather than guessed. No database migration, permanent preference write, paid call or deployment was involved.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/test_p101_turns.py tests/test_session_constraints.py tests/test_chat_catalog.py
+python -m pytest -q -p no:cacheprovider -rx tests
+python -m scripts.evaluate_chat_catalog
+python -m scripts.evaluate_recommendations
+```
+
 ## Roadmap
 
-**P1-01 and P1-02 are complete and verified locally.** P1-01 recorded seven reproducible failures. P1-02 resolved four by checking required traits on one dish, rejecting unknown or contradictory ingredient evidence and recognizing explicit negation. The Python suite now has **340 passing tests and three expected failures**. The 34-query offline replay retained every previously displayed branch and dish. Hosted behavior and live model accuracy remain unverified.
+**P1-01, P1-02 and P1-03 are complete and verified locally.** P1-01 recorded seven reproducible failures. P1-02 resolved four by checking required traits on one dish, rejecting unknown or contradictory ingredient evidence and recognizing explicit negation. P1-03 resolved the remaining three by separating distance and currency units, intersecting typed radii with map bounds and carrying explicit session constraints across turns. The Python suite now has **395 passing tests and zero expected failures**. The 34-query offline replay retained every previously displayed branch and dish. Hosted behavior and live model accuracy remain unverified.
 
-**P1-03 is next and remains proposed.** Its three [regression cases](../tests/test_p101_turns.py) require “within 3 kilometres” to set a distance without creating a CA$3 limit, exclude a branch 3.89 km away from that search, and retain a CA$15 ceiling when the user asks for something closer. Promote each case to an ordinary passing test when fixed. P1-04 and later packages have not started.
+**P1-04 is next and remains proposed pending source and owner review.** P1-04 and later packages have not started.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
 | P1-01 · Baseline fixtures · **Complete** | Added three fixture files and three test modules. No runtime changes or real user data. | [Results and review](#p1-01-baseline-results) cover known failures, successes and appropriate abstentions. | Local only. Revert the six additions to remove the tests. The Phase 0 report remains above. |
 | P1-02 · Dish verification · **Complete** | Enforce joint dish evidence and explicit exclusions without retuning scores. | [Verification and comparison](#p1-02-dish-verification) cover both assessment paths and all historical replay results. | No schema change. Roll back the parser, helper, ranker and pipeline together if needed. Retain regression tests and block unverified exclusion responses. |
-| P1-03 · Session constraints, after P1-01 | Separate distance and price, carry explicit limits across turns and respect corrections. No permanent preference writes. | Tests cover units, bounds, reset, channel, portion and the CA$27 counterexample. | Keep state scoped to the session. Disable the new resolver independently and clarify ambiguous requests. |
+| P1-03 · Session constraints · **Complete** | Separate distance and price, carry explicit limits across turns and respect corrections. No permanent preference writes. | [Verification and review](#p1-03-session-constraints) cover units, bounds intersection, reset, channel, portion, rollback flag and all nine turn cases. | Session-scoped only. Disable `SESSION_CONSTRAINTS_ENABLED` independently to roll back to single-turn budget parsing. |
 | P1-04 · Approved evidence, after P1-01 and source review | Extend the importer and evidence model for verified facts, dates and withdrawal. Limit the pilot to reviewed branches. No automated expansion. | Verify source permissions and branch identity. Demonstrate expiry, idempotence, removal and rollback. Recover the two positives only if evidence supports them. | Review labor and storage estimate required. Use an additive Alembic migration only if justified. Rehearse on a disposable copy, retain old reads and purge withdrawn data. |
 | P2-01 · Retrieval comparison, after reviewed P1 packages | Compare SQL and full text with the fixed ranker. Exclude live bypass and paid embeddings. | Paired report by query family, including truncation losses, query plans and cost. | Isolated indexes only. Revert the read flag before removing experimental indexes. |
 | P3-01 · Conditional integration, after P2-01 decision | Integrate only the winning method. Split semantic retrieval and generated explanations into separate approvals if justified. | Validate citations, outages, fallback and new blind cases. | Separate flags and versioned indexes. Revert to the reviewed merged path. |
@@ -335,7 +366,7 @@ Phase 0 supports a direction and a small next step. The following decisions rema
 1. **Product policy.** Confirm how strict exclusions, uncertain ingredients, distance versus viewport, currency and freshness should be communicated. Default to explicit uncertainty when evidence is missing.
 2. **Data rights.** Identify which branches and fields have documented permission for new processing. Assign an owner for review, refresh and removal. No new source or embedding permission is assumed.
 3. **Production evidence.** Approve an aggregate-only measurement window and spending ceiling if hosted verification is wanted. Confirm provider quotas, billing rates, hosting resources and the latency objective. A live estimate cannot be reconstructed from mock calls.
-4. **Implementation.** Review the P1-02 results before authorizing further packages. Paid services, migrations, broad collection, live experiments and deployment remain outside the approved scope.
+4. **Implementation.** Review the P1-03 results before authorizing further packages. Paid services, migrations, broad collection, live experiments and deployment remain outside the approved scope.
 
 ## Full improvement brief
 

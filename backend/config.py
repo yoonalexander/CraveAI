@@ -120,6 +120,9 @@ class Config:
     CHAT_CATALOG_PILOT_ENABLED: bool = field(
         default_factory=lambda: _env_bool("CHAT_CATALOG_PILOT_ENABLED", True)
     )
+    SESSION_CONSTRAINTS_ENABLED: bool = field(
+        default_factory=lambda: _env_bool("SESSION_CONSTRAINTS_ENABLED", True)
+    )
     GUEST_DAILY_CHAT_LIMIT: int = field(
         default_factory=lambda: _env_int_alias(
             "GUEST_DAILY_CHAT_LIMIT", "DAILY_CHAT_MESSAGE_LIMIT", 9

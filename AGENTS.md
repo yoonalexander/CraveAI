@@ -8,4 +8,4 @@ Start with `graphify query "symbol" --depth 1 --budget 400` or `graphify path A 
 
 # Recommendation engine
 
-See the [CraveAI 2.0 roadmap](docs/craveai-2-recommendation-engine.md#roadmap) for current scope and verification results. P1-01 and P1-02 are complete. Preserve same-dish checks and require explicit menu evidence for hard ingredient exclusions. P1-03 tracks three expected failures in `tests/test_p101_turns.py` covering distance and follow-up budgets.
+See the [CraveAI 2.0 roadmap](docs/craveai-2-recommendation-engine.md#roadmap) for current scope and verification results. P1-01, P1-02 and P1-03 are complete (395 passing Python tests, 0 expected failures). Preserve same-dish checks, explicit menu evidence for hard ingredient exclusions, and session-scoped budget/distance constraints (`SESSION_CONSTRAINTS_ENABLED`, no permanent preference writes). P1-04 is next and awaits source and owner review.

@@ -22,6 +22,12 @@ from backend.services.recommendation_models import IntentConstraint
 from backend.services.restaurant_retrieval import (
     PlacesRequestCount, _number_or_none, _validated_bounds, retrieve_candidate_restaurants,
 )
+from backend.services.session_constraints import (
+    extract_user_turns,
+    filter_candidates_by_area,
+    intersect_location_with_distance,
+    resolve_session_constraints,
+)
 
 logger = logging.getLogger(__name__)
 if not logger.handlers:
@@ -50,7 +56,15 @@ async def generate_recommendations(
     candidate_count = 0
     local_count = 0
     places_count = PlacesRequestCount()
-    budget = parse_dish_budget(latest_query if latest_query is not None else user_query)
+    session_enabled = getattr(get_settings(), "SESSION_CONSTRAINTS_ENABLED", True)
+    if session_enabled:
+        session = resolve_session_constraints(extract_user_turns(user_query, latest_query))
+        budget = session.budget
+        distance = session.distance
+    else:
+        budget = parse_dish_budget(latest_query if latest_query is not None else user_query)
+        distance = None
+    effective_location = intersect_location_with_distance(location, distance)
 
     def measured(result):
         return {**result, "places_requests": places_count.attempts, "catalog_candidates": local_count}
@@ -76,17 +90,20 @@ async def generate_recommendations(
             stage = "retrieval"
             started = time.perf_counter()
             await _emit_stage(on_stage, "retrieval", "Searching restaurants in the confirmed area")
-            provider = retrieve_candidate_restaurants(intent, location, candidate_places or (), places_count=places_count)
-            lat, lng = _number_or_none(location.get("lat")), _number_or_none(location.get("lng"))
+            provider = retrieve_candidate_restaurants(intent, effective_location, candidate_places or (), places_count=places_count)
+            lat, lng = _number_or_none(effective_location.get("lat")), _number_or_none(effective_location.get("lng"))
             if use_catalog and get_settings().CHAT_CATALOG_PILOT_ENABLED and lat is not None and lng is not None:
-                radius = max(100, min(int(location.get("radius") or 5000), 20000))
+                radius = max(100, min(int(effective_location.get("radius") or 5000), 20000))
                 candidates, local = await asyncio.gather(
-                    provider, find_chat_catalog_candidates(intent, lat, lng, radius, _validated_bounds(location.get("bounds")), budget),
+                    provider, find_chat_catalog_candidates(
+                        intent, lat, lng, radius, _validated_bounds(effective_location.get("bounds")), budget,
+                    ),
                 )
                 local_count = len(local)
                 candidates = merge_catalog_candidates(candidates, local)
             else:
                 candidates = await provider
+            candidates = filter_candidates_by_area(candidates, location, distance)
             candidate_count = len(candidates)
             _log_stage("retrieval", started, candidates=candidate_count)
             if not candidates:

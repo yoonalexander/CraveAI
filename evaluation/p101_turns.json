@@ -37,8 +37,7 @@
       "model_dish": "soup",
       "provider_branches": ["fixture-near-soup"],
       "required_radius_metres": 3000,
-      "expected": {"budget": null, "branches": ["fixture-near-soup"], "menu_fetches": ["fixture-near-soup"]},
-      "phase_0": {"budget": [300, true], "branches": [], "menu_fetches": []}
+      "expected": {"budget": null, "branches": ["fixture-near-soup"], "menu_fetches": ["fixture-near-soup"]}
     },
     {
       "id": "km-abbreviation-near-control",
@@ -56,8 +55,7 @@
       "model_dish": "soup",
       "provider_branches": ["fixture-near-soup", "fixture-far-soup"],
       "required_radius_metres": 3000,
-      "expected": {"budget": null, "branches": ["fixture-near-soup"]},
-      "phase_0": {"budget": null, "branches": ["fixture-near-soup", "fixture-far-soup"], "menu_fetches": ["fixture-far-soup", "fixture-near-soup"]}
+      "expected": {"budget": null, "branches": ["fixture-near-soup"]}
     },
     {
       "id": "explicit-three-dollar-cap-abstains",
@@ -84,8 +82,7 @@
       "model_dish": "beef burger",
       "provider_branches": ["fixture-burger"],
       "catalog_branches": ["fixture-burger"],
-      "expected": {"budget": [1500, false], "branches": []},
-      "phase_0": {"budget": null, "branches": ["fixture-burger"], "menu_fetches": ["fixture-burger"]}
+      "expected": {"budget": [1500, false], "branches": []}
     },
     {
       "id": "burger-explicitly-replaces-cap-at-inclusive-boundary",

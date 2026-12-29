@@ -19,19 +19,7 @@ FIXTURE = json.loads(
 BRANCHES = FIXTURE["branches"]
 
 
-class PhaseZeroMismatch(AssertionError):
-    """Only the recorded failure signature is eligible for an expected failure."""
-
-
-CASES = [
-    pytest.param(
-        case,
-        id=case["id"],
-        marks=pytest.mark.xfail(strict=True, raises=PhaseZeroMismatch, reason=case["id"])
-        if "phase_0" in case else (),
-    )
-    for case in FIXTURE["cases"]
-]
+CASES = [pytest.param(case, id=case["id"]) for case in FIXTURE["cases"]]
 
 
 def _provider_result(branch_id):
@@ -174,7 +162,4 @@ def test_recommendation_turn_constraints(monkeypatch, case):
     }
     expected = case["expected"]
     actual = {key: observed[key] for key in expected}
-    if actual != expected and observed == case.get("phase_0"):
-        raise PhaseZeroMismatch(f"{case['id']} reproduced {observed}")
-
     assert actual == expected

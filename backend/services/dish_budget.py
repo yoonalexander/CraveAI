@@ -10,11 +10,18 @@ from backend.services.recommendation_models import PublishedMenuPrice
 
 BUDGET_CONSTRAINT_ID = "verified_dish_budget"
 _AMOUNT = r"(?P<currency>CA\$|CAD\b|US\$|USD\b|EUR\b|[$€£])?\s*(?P<amount>\d{1,4}(?:\.\d{1,2})?)(?!\d|[.,]\d)"
+_NON_CURRENCY_UNIT = (
+    r"(?!\s*(?:(?:km|kilometres?|kilometers?|m|metres?|meters?|mi|miles?|blocks?|ft|feet|yards?"
+    r"|min(?:ute)?s?|hrs?|hours?|sec(?:ond)?s?|days?|weeks?"
+    r"|people|persons?|guests?|years?|inch(?:es)?|pieces?|pcs)\b|%))"
+)
 _BEFORE = re.compile(
     r"\b(?P<limit>under|less than|below|at most|no more than|up to|within|max(?:imum)?(?: of)?|budget(?: of| is|:)?|not over)\s+"
-    + _AMOUNT + r"(?!\s*(?:min(?:ute)?s?|hours?|km|metres?|meters?|people|years?|%|inch(?:es)?|pieces?)\b)", re.I,
+    + _AMOUNT + _NON_CURRENCY_UNIT, re.I,
 )
-_AFTER = re.compile(_AMOUNT + r"\s*(?P<limit>or less|or under|at most|max(?:imum)?|budget)\b", re.I)
+_AFTER = re.compile(
+    _AMOUNT + _NON_CURRENCY_UNIT + r"\s*(?P<limit>or less|or under|at most|max(?:imum)?|budget)\b", re.I,
+)
 _FOREIGN = re.compile(r"US\$|€|£|\b(?:euros?|pounds?|USD|EUR|GBP)\b", re.I)
 _PORTION = re.compile(
     r"\b(?:\d{1,2}[\s-]*(?:inch(?:es)?|pieces?|pcs)\b|\d{1,2}\s*[\x22″]"
@@ -63,22 +70,31 @@ def normalize_portion_text(value: str) -> str:
     return normalized
 
 
+def parse_dish_portions(text: str) -> tuple[str, ...]:
+    normalized = _SPELLED_PORTION.sub(lambda word: str(_NUMBER_WORDS[word[1].lower()]), text)
+    portions = [normalize_portion_text(part.group()) for part in _PORTION.finditer(normalized)]
+    portions.extend(normalize_portion_text(part.group()) for part in _PREPARATION.finditer(normalized))
+    return tuple(dict.fromkeys(portions))
+
+
+def parse_dish_channel(text: str) -> str | None:
+    channel_match = _CHANNEL.search(text)
+    if not channel_match:
+        return None
+    channel = _dish_key(channel_match.group()).replace(" ", "")
+    return {"takeout": "pickup", "dinein": "dine_in"}.get(channel, channel)
+
+
 def parse_dish_budget(request: str) -> DishBudget | None:
     match = _BEFORE.search(request) or _AFTER.search(request)
     if match is None:
         return None
     amount = int(Decimal(match["amount"]) * 100)
     remaining = request[:match.start()] + " " + request[match.end():]
-    remaining = _SPELLED_PORTION.sub(lambda word: str(_NUMBER_WORDS[word[1].lower()]), remaining)
-    portions = [normalize_portion_text(part.group()) for part in _PORTION.finditer(remaining)]
-    portions.extend(normalize_portion_text(part.group()) for part in _PREPARATION.finditer(remaining))
-    channel_match = _CHANNEL.search(remaining)
-    channel = _dish_key(channel_match.group()).replace(" ", "") if channel_match else None
-    channel = {"takeout": "pickup", "dinein": "dine_in"}.get(channel, channel)
     return DishBudget(
         cents=amount,
         inclusive=match["limit"].lower() not in {"under", "less than", "below", "or under"},
-        portion=tuple(dict.fromkeys(portions)),
-        channel=channel,
+        portion=parse_dish_portions(remaining),
+        channel=parse_dish_channel(remaining),
         supported_currency=_FOREIGN.search(request) is None,
     )
