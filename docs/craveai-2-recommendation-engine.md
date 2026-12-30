@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 4 · [Roadmap and current status](#roadmap) · [P4-01 release review](#p4-01-release-review) · [P3-01 conditional FTS integration](#p3-01-conditional-fts-integration) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 4–5 · [Roadmap and current status](#roadmap) · [P5-01 offline shadow & expanded eval](#p5-01-offline-shadow--expanded-eval) · [P4-01 release review](#p4-01-release-review) · [P3-01 conditional FTS integration](#p3-01-conditional-fts-integration) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -444,13 +444,28 @@ python -m scripts.evaluate_recommendations
    - Only if schema rollback is required after disabling flags: `python -m alembic downgrade 0007_catalog_menu_index` (drops GIN index → drops `search_vector` → drops `catalog_dish_withdrawals` and `0008` columns).
 
 ### Remaining owner-gated items before full production sign-off
-- Execute the hosted migration (`0008` + `0009`) and `EXPLAIN ANALYZE` check on Supabase PostgreSQL.
-- Triage the 20 GitHub Dependabot alerts (1 critical, 8 high) flagged on `main`.
-- *(Optional)* Run an aggregate-only hosted measurement window (p50/p95/p99 latency, fallback rate, Places attempts, billed cost) if production telemetry baselines are needed before any **P5-01** experiments.
+- Execute the hosted migration (`0008` + `0009`), re-import `gta-menu-reviewed.json`, and run `python -m scripts.verify_hosted_rollout --database-url <PROD_DATABASE_URL> --health-url <PUBLIC_API_URL>/health` on Supabase PostgreSQL + Render.
+- *(Optional)* Review aggregate-only redacted counters from [backend/services/observability.py](../backend/services/observability.py) during a hosted measurement window.
+
+### Completed operational & quality hardening
+- **Security hygiene:** Resolved all 17 frontend `npm audit` vulnerabilities (2 critical, 3 high, 12 moderate → **0 vulnerabilities**); all 146 frontend Vitest tests, TypeScript typecheck, ESLint (`--max-warnings=0`) and Vite production build pass.
+- **Hosted rollout verifier & redacted telemetry:** Added read-only [scripts/verify_hosted_rollout.py](../scripts/verify_hosted_rollout.py) (checks revision `0009`, schema columns/tables, PostgreSQL RLS & grants, GIN `EXPLAIN`, freshness counts and `/api/health`) and thread-safe, aggregate-only [backend/services/observability.py](../backend/services/observability.py) (bounded stage latency ring buffers + request/FTS/Places/timeout counters; zero prompts, PII or coordinates).
+- **Catalog freshness & collision audits:** Added [scripts/check_catalog_freshness.py](../scripts/check_catalog_freshness.py) (48/48 reviewed dishes active, 52 days remaining until `2027-02-19` as of `2026-12-29`) and [scripts/audit_catalog_collisions.py](../scripts/audit_catalog_collisions.py) (classified all 5 normalized `(name, address)` collisions across 10,111 listed branches: 1 likely duplicate at 10.6 m [`Veggie D'Light`], 2 nearby/multi-unit [`Harvey's`, `Red Lobster`], 2 distinct/address-reuse [`McDonald's`, `Subway`]; none have reviewed dishes).
+
+## P5-01 offline shadow & expanded eval
+
+**Offline shadow evaluation complete · `always_merged` confirmed.** Built [evaluation/p501_expanded_blind_cases.json](../evaluation/p501_expanded_blind_cases.json) (40 deterministic offline scenarios split `20 dev` / `20 sealed` across 8 slices: `exact_dish`, `morphological`, `multilingual_alias`, `ingredient_budget`, `negative_exclusion`, `multi_turn_session`, `stale_expired`, `provider_outage`) and [scripts/evaluate_p501_shadow.py](../scripts/evaluate_p501_shadow.py) (covered by [tests/test_p501_shadow_and_blind_eval.py](../tests/test_p501_shadow_and_blind_eval.py)).
+
+- **Expanded 40-case blind suite:** **40/40 passed** (`20/20 dev`, `20/20 sealed`; `5/5` on all 8 slices), **0 false positives**, **0 citation mismatches**.
+- **Adaptive local-first bypass shadow (34 historical cases):**
+  - `adaptive_bypass_min_1` saved 14/34 Places replays but **displaced verified alternatives on `m08` and `m09`** (`safe_to_enable: false`).
+  - `adaptive_bypass_min_2` and `adaptive_bypass_min_3` saved 0 calls on the 12-branch catalog (`safe_to_enable: false`).
+  - **Decision:** Keep production on `always_merged` until reviewed branch coverage expands materially.
+- **Diversity (`always_merged`):** 11 unique venues, 17 unique dishes, 1.1667 avg recommendations per hit, **0 duplicate venue cards**.
 
 ## Roadmap
 
-**Phases 1–3 and the P4-01 offline release audit are complete locally.** The Python suite has **435 passing tests and zero expected failures** (plus 16 passing `ChatPanel` frontend tests). Hosted migration application (`0008`/`0009`), Dependabot triage and optional shadow telemetry remain owner-gated.
+**Phases 1–3, P4-01 offline audit/tooling, and P5-01 offline shadow evaluation are complete locally.** Hosted migration execution (`0008`/`0009`) on Supabase PostgreSQL remains owner-gated.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
@@ -460,8 +475,8 @@ python -m scripts.evaluate_recommendations
 | P1-04 · Approved evidence · **Complete** | Extended schema, importer and read path for verified facts, 90-day TTL and withdrawal tombstones across the 12 reviewed branches. No automated expansion. | [Verification and review](#p1-04-approved-evidence) cover disposable migration rehearsal, expiry, idempotence, withdrawal, option scoping and `m02`/`m05` recovery. | Additive Alembic migration `0008` rehearsed locally (not applied to production). Disable `CATALOG_VERIFIED_FACTS_ENABLED` independently to roll back to name-only matching. |
 | P2-01 · Retrieval comparison · **Complete** | Compared `baseline`, `sql_pushdown` and `fts` offline with the fixed ranker. Excluded live bypass, embeddings and production `/chat` changes. | [Paired benchmark report](#p2-01-retrieval-comparison) covers 34 historical cases, 5 query families, 300-row truncation losses, query plans and latency. | Isolated offline index only. Zero runtime `/chat` changes; PostgreSQL `tsvector`/GIN DDL documented for P3-01 rehearsal. |
 | P3-01 · Conditional integration · **Complete** | Integrated FTS into `chat_catalog.py` behind `CATALOG_FTS_ENABLED` with graceful fallback and SQLite importer sync. Excluded embeddings, generated explanations and live bypass. | [Validation summary](#p3-01-conditional-fts-integration) covers 18 unseen blind citation cases, outage/fallback tests, withdrawal sync and `0009` migration rehearsal. | Additive Alembic migration `0009` rehearsed locally (not applied to production). Disable `CATALOG_FTS_ENABLED` to revert to the Phase 1 baseline scan before dropping indexes. |
-| P4-01 · Release review · **Offline audit complete** | Audited security/RLS, disclosure alignment, quota/timeout guardrails and rollout/rollback runbook. Hosted migration execution and shadow window remain owner-gated. | [Release review & runbook](#p4-01-release-review) plus `tests/test_p401_release_readiness.py` and `ChatPanel.test.tsx`. | Follow the ordered flag-first rollback before any `alembic downgrade 0007_catalog_menu_index`. |
-| P5-01 · Optional follow-up, after stable P4 results | Consider adaptive routing, diversity and consented personalization separately. | Each needs a documented residual problem and independent lift. | No expansion of retention or geography by default. Disable each experiment independently. |
+| P4-01 · Release review · **Offline audit & tooling complete** | Audited security/RLS, fixed disclosures, resolved 17 npm audit vulns, added `verify_hosted_rollout.py`, redacted `observability.py`, freshness & collision audits. Hosted migration execution remains owner-gated. | [Release review & runbook](#p4-01-release-review) plus `test_p401_release_readiness.py`, `test_hosted_rollout_and_telemetry.py` and `test_catalog_freshness_and_collisions.py`. | Follow the ordered flag-first rollback before any `alembic downgrade 0007_catalog_menu_index`. |
+| P5-01 · Optional follow-up · **Offline shadow evaluated** | Built 40-case dev/sealed blind suite and offline adaptive-bypass + diversity shadow harness. Confirmed `always_merged` must remain active; embeddings and live bypass remain deferred. | [P5-01 shadow & blind eval](#p5-01-offline-shadow--expanded-eval) plus `test_p501_shadow_and_blind_eval.py`. | Strictly offline/experimental. Zero runtime `/chat` bypass or paid services enabled. |
 
 ## Risk register
 

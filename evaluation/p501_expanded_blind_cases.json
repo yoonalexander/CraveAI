@@ -1,0 +1,612 @@
+{
+  "version": 1,
+  "today": "2026-12-29",
+  "radius_meters": 3000,
+  "description": "P5-01 expanded offline blind evaluation suite (20 dev + 20 sealed) across all 12 reviewed Toronto and Mississauga catalog branches and 8 evaluation slices.",
+  "cases": [
+    {
+      "id": "e01",
+      "split": "dev",
+      "slice": "exact_dish",
+      "city": "Toronto",
+      "query": "Spicy Boat Noodles near Wellesley",
+      "center": [43.6631, -79.3841],
+      "terms": ["spicy boat noodles"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1157114350",
+          "dish_name": "Spicy Boat Noodles",
+          "source_url": "https://555noodles.com/noodle-soup"
+        }
+      ]
+    },
+    {
+      "id": "e02",
+      "split": "dev",
+      "slice": "exact_dish",
+      "city": "Toronto",
+      "query": "Dhal and Roti near Ossington",
+      "center": [43.6463, -79.4197],
+      "terms": ["dhal and roti"],
+      "expected": [
+        {
+          "branch_id": "osm:node:14000002801",
+          "dish_name": "Dhal and Roti",
+          "source_url": "https://www.soostoronto.com/food"
+        }
+      ]
+    },
+    {
+      "id": "e03",
+      "split": "dev",
+      "slice": "exact_dish",
+      "city": "Mississauga",
+      "query": "Spicy Seafood Ramen near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["spicy seafood ramen"],
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Spicy Seafood Ramen",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "e04",
+      "split": "sealed",
+      "slice": "exact_dish",
+      "city": "Toronto",
+      "query": "Halibut Fish and Chips near Royal York",
+      "center": [43.6471, -79.5133],
+      "terms": ["halibut fish and chips"],
+      "expected": [
+        {
+          "branch_id": "osm:node:2021650360",
+          "dish_name": "Halibut Fish and Chips",
+          "source_url": "https://kingswayfishandchips.com/fish-dinners/"
+        }
+      ]
+    },
+    {
+      "id": "e05",
+      "split": "sealed",
+      "slice": "exact_dish",
+      "city": "Mississauga",
+      "query": "Fried Calamari near Port Credit",
+      "center": [43.5520, -79.5856],
+      "terms": ["fried calamari"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1313004755",
+          "dish_name": "Fried Calamari",
+          "source_url": "https://papagiuseppes.com/menu/"
+        }
+      ]
+    },
+    {
+      "id": "m01",
+      "split": "dev",
+      "slice": "morphological",
+      "city": "Toronto",
+      "query": "Spicy boats noodles near Wellesley",
+      "center": [43.6631, -79.3841],
+      "terms": ["spicy", "boats", "noodles"],
+      "expected": [
+        {
+          "branch_id": "osm:node:1157114350",
+          "dish_name": "Spicy Boat Noodles",
+          "source_url": "https://555noodles.com/noodle-soup"
+        }
+      ]
+    },
+    {
+      "id": "m02",
+      "split": "dev",
+      "slice": "morphological",
+      "city": "Toronto",
+      "query": "Matcha souffle pancakes near Yonge and Dundas",
+      "center": [43.6574, -79.3832],
+      "terms": ["matcha", "souffle", "pancakes"],
+      "expected": [
+        {
+          "branch_id": "osm:node:12727136507",
+          "dish_name": "Matcha Souffle Pancake",
+          "source_url": "https://www.flipperscanada.com/menus?menu=dinner-menu"
+        }
+      ]
+    },
+    {
+      "id": "m03",
+      "split": "sealed",
+      "slice": "morphological",
+      "city": "Toronto",
+      "query": "Fries chicken and waffles near Yonge and Dundas",
+      "center": [43.6574, -79.3832],
+      "terms": ["fries", "chicken", "waffles"],
+      "expected": [
+        {
+          "branch_id": "osm:node:12727136507",
+          "dish_name": "Fried Chicken and Waffle",
+          "source_url": "https://www.flipperscanada.com/menus?menu=dinner-menu"
+        }
+      ]
+    },
+    {
+      "id": "m04",
+      "split": "sealed",
+      "slice": "morphological",
+      "city": "Toronto",
+      "query": "Rendang braising beef near Ossington",
+      "center": [43.6463, -79.4197],
+      "terms": ["rendang", "braising", "beef"],
+      "expected": [
+        {
+          "branch_id": "osm:node:14000002801",
+          "dish_name": "Rendang Braised Beef",
+          "source_url": "https://www.soostoronto.com/food"
+        }
+      ]
+    },
+    {
+      "id": "m05",
+      "split": "sealed",
+      "slice": "morphological",
+      "city": "Mississauga",
+      "query": "Roasting chicken with rice near Dundas East",
+      "center": [43.6056, -79.5890],
+      "terms": ["roasting", "chicken", "rice"],
+      "expected": [
+        {
+          "branch_id": "osm:way:77039702",
+          "dish_name": "Roasted Chicken with Rice",
+          "source_url": "https://phohung.ca/menu_items.csv"
+        }
+      ]
+    },
+    {
+      "id": "a01",
+      "split": "dev",
+      "slice": "multilingual_alias",
+      "city": "Mississauga",
+      "query": "Dumplings near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["dumplings"],
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Gyoza",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "a02",
+      "split": "dev",
+      "slice": "multilingual_alias",
+      "city": "Mississauga",
+      "query": "Fritters near Enfield Place",
+      "center": [43.5914, -79.6356],
+      "terms": ["fritters"],
+      "expected": [
+        {
+          "branch_id": "osm:node:4203487489",
+          "dish_name": "Medu Vada",
+          "source_url": "https://www.udupimadrascafe.ca/menu"
+        },
+        {
+          "branch_id": "osm:node:4203487489",
+          "dish_name": "Potato Bonda",
+          "source_url": "https://www.udupimadrascafe.ca/menu"
+        }
+      ]
+    },
+    {
+      "id": "a03",
+      "split": "dev",
+      "slice": "multilingual_alias",
+      "city": "Toronto",
+      "query": "Khao Soi near College",
+      "center": [43.6613, -79.3814],
+      "terms": ["khao soi"],
+      "expected": [
+        {
+          "branch_id": "osm:node:13203894286",
+          "dish_name": "Khao Soi",
+          "source_url": "https://lelert.ca/menu.html"
+        }
+      ]
+    },
+    {
+      "id": "a04",
+      "split": "sealed",
+      "slice": "multilingual_alias",
+      "city": "Mississauga",
+      "query": "Noodle soup near Dundas East",
+      "center": [43.6056, -79.5890],
+      "terms": ["noodle soup"],
+      "expected": [
+        {
+          "branch_id": "osm:way:77039702",
+          "dish_name": "Special Beef Pho",
+          "source_url": "https://phohung.ca/menu_items.csv"
+        }
+      ]
+    },
+    {
+      "id": "a05",
+      "split": "sealed",
+      "slice": "multilingual_alias",
+      "city": "Mississauga",
+      "query": "Quzi near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["quzi"],
+      "expected": [
+        {
+          "branch_id": "osm:node:11885207169",
+          "dish_name": "Lamb Shank Quzi",
+          "source_url": "https://eastteacan.com/wp-content/uploads/2026/10/ETC_MainDinnerMenu_2026_v36_Web.pdf"
+        }
+      ]
+    },
+    {
+      "id": "ib01",
+      "split": "dev",
+      "slice": "ingredient_budget",
+      "city": "Mississauga",
+      "query": "Deep-fried 3 pieces gyoza under $9 dine in",
+      "center": [43.5781, -79.6524],
+      "terms": ["gyoza"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Gyoza",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "ib02",
+      "split": "dev",
+      "slice": "ingredient_budget",
+      "city": "Mississauga",
+      "query": "12 inch pepperoni pizza at most $14.25",
+      "center": [43.5786, -79.5876],
+      "terms": ["pepperoni pizza"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:13668069846",
+          "dish_name": "Pepperoni Pizza",
+          "source_url": "https://mamamolinaros.ca/mississauga-mama-molinaro-s-pizzeria-food-menu"
+        }
+      ]
+    },
+    {
+      "id": "ib03",
+      "split": "sealed",
+      "slice": "ingredient_budget",
+      "city": "Mississauga",
+      "query": "Regular special beef pho under $15",
+      "center": [43.6056, -79.5890],
+      "terms": ["special beef pho"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:way:77039702",
+          "dish_name": "Special Beef Pho",
+          "source_url": "https://phohung.ca/menu_items.csv"
+        }
+      ]
+    },
+    {
+      "id": "ib04",
+      "split": "sealed",
+      "slice": "ingredient_budget",
+      "city": "Toronto",
+      "query": "6 pieces Thai chicken wings under $13",
+      "center": [43.6578, -79.3828],
+      "terms": ["thai chicken wings"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:5718263121",
+          "dish_name": "Thai Chicken Wings",
+          "source_url": "https://bangkokgarden.ca/toronto-thai-food-menu/"
+        }
+      ]
+    },
+    {
+      "id": "ib05",
+      "split": "sealed",
+      "slice": "ingredient_budget",
+      "city": "Mississauga",
+      "query": "2 pieces idli under $8",
+      "center": [43.5914, -79.6356],
+      "terms": ["idli"],
+      "budget": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:4203487489",
+          "dish_name": "Idli",
+          "source_url": "https://www.udupimadrascafe.ca/menu"
+        }
+      ]
+    },
+    {
+      "id": "n01",
+      "split": "dev",
+      "slice": "negative_exclusion",
+      "city": "Mississauga",
+      "query": "Falafel without sesame near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["falafel"],
+      "exclusions": ["sesame"],
+      "expected": []
+    },
+    {
+      "id": "n02",
+      "split": "dev",
+      "slice": "negative_exclusion",
+      "city": "Toronto",
+      "query": "Classic Pad Thai without peanuts near College",
+      "center": [43.6613, -79.3814],
+      "terms": ["classic pad thai"],
+      "exclusions": ["peanuts"],
+      "expected": []
+    },
+    {
+      "id": "n03",
+      "split": "dev",
+      "slice": "negative_exclusion",
+      "city": "Mississauga",
+      "query": "Special Beef Pho without cilantro near Dundas East",
+      "center": [43.6056, -79.5890],
+      "terms": ["special beef pho"],
+      "exclusions": ["cilantro"],
+      "expected": []
+    },
+    {
+      "id": "n04",
+      "split": "sealed",
+      "slice": "negative_exclusion",
+      "city": "Toronto",
+      "query": "Thai Calamari without shellfish near Yonge and Dundas",
+      "center": [43.6578, -79.3828],
+      "terms": ["thai calamari"],
+      "exclusions": ["shellfish"],
+      "expected": []
+    },
+    {
+      "id": "n05",
+      "split": "sealed",
+      "slice": "negative_exclusion",
+      "city": "Mississauga",
+      "query": "Masala Dosa without dairy near Enfield Place",
+      "center": [43.5914, -79.6356],
+      "terms": ["masala dosa"],
+      "exclusions": ["dairy"],
+      "expected": []
+    },
+    {
+      "id": "mt01",
+      "split": "dev",
+      "slice": "multi_turn_session",
+      "city": "Mississauga",
+      "history": ["Gyoza under $9"],
+      "query": "Deep-fried 3 pieces",
+      "center": [43.5781, -79.6524],
+      "terms": ["gyoza"],
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Gyoza",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "mt02",
+      "split": "dev",
+      "slice": "multi_turn_session",
+      "city": "Mississauga",
+      "history": ["Pepperoni pizza under $12"],
+      "query": "Make that 12 inch pepperoni pizza at most $14.25",
+      "center": [43.5786, -79.5876],
+      "terms": ["pepperoni pizza"],
+      "expected": [
+        {
+          "branch_id": "osm:node:13668069846",
+          "dish_name": "Pepperoni Pizza",
+          "source_url": "https://mamamolinaros.ca/mississauga-mama-molinaro-s-pizzeria-food-menu"
+        }
+      ]
+    },
+    {
+      "id": "mt03",
+      "split": "sealed",
+      "slice": "multi_turn_session",
+      "city": "Toronto",
+      "history": ["Classic pad thai under $10"],
+      "query": "Start over. Classic pad thai with no price limit.",
+      "center": [43.6613, -79.3814],
+      "terms": ["classic pad thai"],
+      "expected": [
+        {
+          "branch_id": "osm:node:13203894286",
+          "dish_name": "Classic Pad Thai",
+          "source_url": "https://lelert.ca/menu.html"
+        }
+      ]
+    },
+    {
+      "id": "mt04",
+      "split": "sealed",
+      "slice": "multi_turn_session",
+      "city": "Mississauga",
+      "history": ["Takoyaki please"],
+      "query": "Within 1 km",
+      "center": [43.5781, -79.6524],
+      "terms": ["takoyaki"],
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Takoyaki",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "mt05",
+      "split": "sealed",
+      "slice": "multi_turn_session",
+      "city": "Toronto",
+      "history": ["Lobster ravioli please"],
+      "query": "Within 2 km",
+      "center": [43.6532, -79.3832],
+      "terms": ["lobster ravioli"],
+      "expected": []
+    },
+    {
+      "id": "s01",
+      "split": "dev",
+      "slice": "stale_expired",
+      "city": "Mississauga",
+      "query": "Falafel near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["falafel"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "s02",
+      "split": "dev",
+      "slice": "stale_expired",
+      "city": "Toronto",
+      "query": "Thai Chicken Wings near Yonge and Dundas",
+      "center": [43.6578, -79.3828],
+      "terms": ["thai chicken wings"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "s03",
+      "split": "dev",
+      "slice": "stale_expired",
+      "city": "Mississauga",
+      "query": "Takoyaki near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["takoyaki"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "s04",
+      "split": "sealed",
+      "slice": "stale_expired",
+      "city": "Toronto",
+      "query": "Matcha Souffle Pancake near Elm Street",
+      "center": [43.6574, -79.3832],
+      "terms": ["matcha souffle pancake"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "s05",
+      "split": "sealed",
+      "slice": "stale_expired",
+      "city": "Mississauga",
+      "query": "Masala Dosa near Enfield Place",
+      "center": [43.5914, -79.6356],
+      "terms": ["masala dosa"],
+      "today_override": "2027-02-20",
+      "expected": []
+    },
+    {
+      "id": "o01",
+      "split": "dev",
+      "slice": "provider_outage",
+      "city": "Toronto",
+      "query": "Thai Chicken Wings near Yonge and Dundas",
+      "center": [43.6578, -79.3828],
+      "terms": ["thai chicken wings"],
+      "simulate_outage": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:5718263121",
+          "dish_name": "Thai Chicken Wings",
+          "source_url": "https://bangkokgarden.ca/toronto-thai-food-menu/"
+        }
+      ]
+    },
+    {
+      "id": "o02",
+      "split": "dev",
+      "slice": "provider_outage",
+      "city": "Mississauga",
+      "query": "Takoyaki near Erindale",
+      "center": [43.5781, -79.6524],
+      "terms": ["takoyaki"],
+      "simulate_outage": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:3748566733",
+          "dish_name": "Takoyaki",
+          "source_url": "https://www.ramenkamen.com/_files/ugd/6dfc81_a8dcec9484cf4b7caa5a6fac644598ff.pdf#page=2"
+        }
+      ]
+    },
+    {
+      "id": "o03",
+      "split": "sealed",
+      "slice": "provider_outage",
+      "city": "Toronto",
+      "query": "Halibut Tacos near Royal York",
+      "center": [43.6471, -79.5133],
+      "terms": ["halibut tacos"],
+      "simulate_outage": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:2021650360",
+          "dish_name": "Halibut Tacos",
+          "source_url": "https://kingswayfishandchips.com/fish-dinners/"
+        }
+      ]
+    },
+    {
+      "id": "o04",
+      "split": "sealed",
+      "slice": "provider_outage",
+      "city": "Mississauga",
+      "query": "Zaatar Flatbread near Winston Churchill",
+      "center": [43.5253, -79.6843],
+      "terms": ["zaatar flatbread"],
+      "simulate_outage": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:11885207169",
+          "dish_name": "Zaatar Flatbread",
+          "source_url": "https://eastteacan.com/wp-content/uploads/2026/10/ETC_MainDinnerMenu_2026_v36_Web.pdf"
+        }
+      ]
+    },
+    {
+      "id": "o05",
+      "split": "sealed",
+      "slice": "provider_outage",
+      "city": "Mississauga",
+      "query": "Rasam near Enfield Place",
+      "center": [43.5914, -79.6356],
+      "terms": ["rasam"],
+      "simulate_outage": true,
+      "expected": [
+        {
+          "branch_id": "osm:node:4203487489",
+          "dish_name": "Rasam",
+          "source_url": "https://www.udupimadrascafe.ca/menu"
+        }
+      ]
+    }
+  ]
+}
