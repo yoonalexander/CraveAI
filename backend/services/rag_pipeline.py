@@ -18,6 +18,7 @@ from backend.services.evidence_ranker import (
     sanitize_candidate_evidence,
 )
 from backend.services.menu_evidence import enrich_candidates_with_menu_evidence
+from backend.services.observability import telemetry
 from backend.services.recommendation_models import IntentConstraint
 from backend.services.restaurant_retrieval import (
     PlacesRequestCount, _number_or_none, _validated_bounds, retrieve_candidate_restaurants,
@@ -55,6 +56,10 @@ async def generate_recommendations(
     stage = "intent"
     candidate_count = 0
     local_count = 0
+    recommendations_count = 0
+    abstained = False
+    timed_out = False
+    errored = False
     places_count = PlacesRequestCount()
     session_enabled = getattr(get_settings(), "SESSION_CONSTRAINTS_ENABLED", True)
     if session_enabled:
@@ -107,6 +112,7 @@ async def generate_recommendations(
             candidate_count = len(candidates)
             _log_stage("retrieval", started, candidates=candidate_count)
             if not candidates:
+                abstained = True
                 if requires_ingredient_verification(intent):
                     return measured(rank_evidence_candidates(intent, [], []))
                 return measured(_empty_response(intent.model_dump(), "no evidence-backed candidates"))
@@ -140,15 +146,18 @@ async def generate_recommendations(
             started = time.perf_counter()
             await _emit_stage(on_stage, "ranking", "Ranking the verified nearby matches")
             result = rank_evidence_candidates(intent, candidates, assessments, budget=budget)
+            recommendations_count = len(result.get("recommendations") or [])
+            abstained = recommendations_count == 0
             if budget and not result["recommendations"] and not requires_ingredient_verification(intent):
                 result["reply"] = "I couldn't verify a published CAD price for the requested dish and portion within your budget."
             _log_stage(
                 "scoring",
                 started,
-                candidates=len(result.get("recommendations") or []),
+                candidates=recommendations_count,
             )
             return measured(result)
     except TimeoutError:
+        timed_out = True
         logger.warning(
             "recommendation_pipeline stage=%s outcome=timeout candidates=%d",
             stage,
@@ -157,6 +166,7 @@ async def generate_recommendations(
         intent = fallback_intent(user_query)
         return measured(_empty_response(intent.model_dump(), "the search timed out"))
     except Exception as exc:
+        errored = True
         logger.exception(
             "recommendation_pipeline stage=%s outcome=error error_type=%s",
             stage,
@@ -168,9 +178,19 @@ async def generate_recommendations(
         intent = fallback_intent(user_query)
         return measured(_empty_response(intent.model_dump(), "the evidence search failed"))
     finally:
+        total_duration_ms = (time.perf_counter() - total_started) * 1000
+        telemetry.record_stage("total", total_duration_ms)
+        telemetry.record_request(
+            recommendations_count=recommendations_count,
+            abstained=abstained,
+            timed_out=timed_out,
+            errored=errored,
+            places_attempts=places_count.attempts,
+            catalog_candidates=local_count,
+        )
         logger.info(
             "recommendation_pipeline stage=total duration_ms=%.1f candidates=%d catalog_candidates=%d places_requests=%d",
-            (time.perf_counter() - total_started) * 1000,
+            total_duration_ms,
             candidate_count,
             local_count,
             places_count.attempts,
@@ -210,13 +230,15 @@ def _log_stage(
     constraints: int = 0,
     evidence: int = 0,
 ) -> None:
+    duration_ms = (time.perf_counter() - started) * 1000
+    telemetry.record_stage(stage, duration_ms)
     logger.info(
         (
             "recommendation_pipeline stage=%s duration_ms=%.1f "
             "candidates=%d constraints=%d evidence=%d"
         ),
         stage,
-        (time.perf_counter() - started) * 1000,
+        duration_ms,
         candidates,
         constraints,
         evidence,

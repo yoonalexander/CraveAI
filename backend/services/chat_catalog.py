@@ -22,6 +22,7 @@ from backend.services.catalog_fts import (
 )
 from backend.services.dish_budget import DishBudget, normalize_portion_text
 from backend.services.menu_index import _dish_key
+from backend.services.observability import telemetry
 from backend.services.recommendation_models import CravingIntent, EvidenceItem, IntentConstraint
 from backend.services.restaurant_catalog import _suggestion, catalog_area_query
 from backend.services.restaurant_retrieval import _assign_evidence_ids
@@ -117,6 +118,7 @@ def _fetch_food_rows(
     base_query = area.add_columns(CatalogDish).join(
         CatalogDish, CatalogRestaurant.id == CatalogDish.restaurant_id
     )
+    fallback = False
     if fts_enabled and expanded_terms:
         expiry_filter = or_(CatalogDish.expires_at.is_(None), CatalogDish.expires_at >= today)
         dialect = db.get_bind().dialect.name
@@ -134,9 +136,12 @@ def _fetch_food_rows(
                         .order_by(CatalogDish.slot)
                         .limit(300)
                     )
-                    return db.execute(stmt).all(), True
+                    rows = db.execute(stmt).all()
+                    telemetry.record_fts(used_fts=True, fallback=False)
+                    return rows, True
                 except SQLAlchemyError:
                     db.rollback()
+                    fallback = True
                     logger.warning("chat_catalog fts_fallback dialect=postgresql")
         elif dialect == "sqlite":
             try:
@@ -166,10 +171,17 @@ def _fetch_food_rows(
                             .order_by(CatalogDish.slot)
                             .limit(300)
                         )
-                        return db.execute(stmt).all(), True
+                        rows = db.execute(stmt).all()
+                        telemetry.record_fts(used_fts=True, fallback=False)
+                        return rows, True
+                else:
+                    fallback = True
             except SQLAlchemyError:
                 db.rollback()
+                fallback = True
                 logger.warning("chat_catalog fts_fallback dialect=sqlite")
+    if fallback:
+        telemetry.record_fts(used_fts=False, fallback=True)
     return db.execute(base_query.order_by(CatalogDish.slot).limit(300)).all(), False
 
 
