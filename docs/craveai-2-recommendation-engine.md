@@ -1,6 +1,6 @@
 # CraveAI 2.0 — Recommendation engine and RAG evolution
 
-**Phase 3 · [Roadmap and current status](#roadmap) · [P3-01 conditional FTS integration](#p3-01-conditional-fts-integration) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
+**Phase 4 · [Roadmap and current status](#roadmap) · [P4-01 release review](#p4-01-release-review) · [P3-01 conditional FTS integration](#p3-01-conditional-fts-integration) · [P2-01 retrieval comparison](#p2-01-retrieval-comparison) · [P1-04 approved evidence](#p1-04-approved-evidence) · [P1-03 session constraints](#p1-03-session-constraints) · [P1-02 dish verification](#p1-02-dish-verification) · [P1-01 baseline](#p1-01-baseline-results) · Phase 0 reference `875632f`**
 
 ## Decision summary
 
@@ -419,11 +419,38 @@ python -m scripts.evaluate_chat_catalog
 python -m scripts.evaluate_recommendations
 ```
 
+## P4-01 release review
+
+**Offline audit complete · Hosted rollout pending owner execution.** Automated release-readiness checks in [tests/test_p401_release_readiness.py](../tests/test_p401_release_readiness.py) (5 tests) and frontend `ChatPanel.test.tsx` (16 tests) passed alongside the full Python suite (**435 passed, 0 failed, 0 expected failures**).
+
+### Offline release-readiness audit
+
+| Area | Verified status |
+| --- | --- |
+| Migration chain & RLS | Linear 9-step Alembic chain (`0001_supabase_security` → `0009_catalog_dish_fts`). Offline PostgreSQL SQL generation confirms `0008` enables RLS and `REVOKE ALL FROM PUBLIC, anon, authenticated` on `catalog_dish_withdrawals`, `0009` creates stored generated `search_vector` + GIN index, and `0009 → 0007` downgrade drops index before column before table. |
+| Independent rollback flags | `SESSION_CONSTRAINTS_ENABLED`, `CATALOG_VERIFIED_FACTS_ENABLED` and `CATALOG_FTS_ENABLED` all default to `True` and disable independently via environment variables. `CATALOG_FTS_ENABLED` also falls back gracefully to the Phase 1 baseline scan if `search_vector` is absent or errors. |
+| Security & disclosure alignment | Updated [docs/security_operations.md](security_operations.md) to accurately document opt-in signed-in conversation storage (guest chats stay ephemeral; signed-in threads save only on explicit save or History opt-in with export/delete/clear). Aligned [ChatPanel.tsx](../frontend/src/components/ChatPanel.tsx) guest age dialog with the general notice (`OpenAI or Gemini`). FTS fallback logs record only the dialect name (no prompts, coordinates or PII). |
+| Quota & timeout guardrails | Verified `AUTO_CREATE_SCHEMA` defaults `False`, `CHAT_PIPELINE_TIMEOUT_SECONDS >= CHAT_RANKING_TIMEOUT_SECONDS`, and guest/account/global daily chat and Places limits are strictly ordered and positive. |
+
+### Production rollout & rollback runbook (Render + Supabase PostgreSQL)
+
+1. **Snapshot backup:** Take a Supabase PostgreSQL backup/snapshot before schema changes.
+2. **Deploy application code:** Safe to deploy ahead of migrations because `CATALOG_FTS_ENABLED` falls back automatically to the Phase 1 baseline scan if `search_vector` does not exist yet.
+3. **Apply additive migrations:** Run `python -m alembic upgrade head` against production PostgreSQL (applies `0008_catalog_dish_evidence` and `0009_catalog_dish_fts`).
+4. **Refresh reviewed dishes:** Re-run `python -m scripts.import_catalog_menus --checks <latest-checks.jsonl>` so `expires_at` (90-day TTL), `verified_facts`, `provenance`, and generated `search_vector` populate cleanly.
+5. **Verify hosted query plan & health:** Confirm `/api/health` returns 200, check `EXPLAIN ANALYZE` on a sample FTS query to confirm `ix_catalog_dishes_search_vector` GIN index usage, and monitor redacted `fts_fallback` warnings and `X-Places-Requests` counters.
+6. **Rollback order (if needed):**
+   - Set `CATALOG_FTS_ENABLED=false` (and/or `CATALOG_VERIFIED_FACTS_ENABLED=false`, `SESSION_CONSTRAINTS_ENABLED=false`) in Render env vars and verify error rates return to baseline.
+   - Only if schema rollback is required after disabling flags: `python -m alembic downgrade 0007_catalog_menu_index` (drops GIN index → drops `search_vector` → drops `catalog_dish_withdrawals` and `0008` columns).
+
+### Remaining owner-gated items before full production sign-off
+- Execute the hosted migration (`0008` + `0009`) and `EXPLAIN ANALYZE` check on Supabase PostgreSQL.
+- Triage the 20 GitHub Dependabot alerts (1 critical, 8 high) flagged on `main`.
+- *(Optional)* Run an aggregate-only hosted measurement window (p50/p95/p99 latency, fallback rate, Places attempts, billed cost) if production telemetry baselines are needed before any **P5-01** experiments.
+
 ## Roadmap
 
-**Phases 1–3 (P1-01 through P3-01) are complete and verified locally.** Phase 1 resolved all seven Phase 0 defects and added approved dish facts, 90-day TTL and withdrawal tombstones. P2-01 established Full-Text Search as the winning local retrieval arm. P3-01 integrated dialect-aware FTS into the production catalog read path behind `CATALOG_FTS_ENABLED` with graceful fallback, migration `0009` and 18 unseen blind citation cases. The Python suite now has **430 passing tests and zero expected failures**.
-
-**P4-01 (Release review) is next and remains proposed.** P4-01 and P5-01 have not started.
+**Phases 1–3 and the P4-01 offline release audit are complete locally.** The Python suite has **435 passing tests and zero expected failures** (plus 16 passing `ChatPanel` frontend tests). Hosted migration application (`0008`/`0009`), Dependabot triage and optional shadow telemetry remain owner-gated.
 
 | Package and dependency | Scope and exclusions | Acceptance evidence | Migration, cost and rollback |
 | --- | --- | --- | --- |
@@ -433,7 +460,7 @@ python -m scripts.evaluate_recommendations
 | P1-04 · Approved evidence · **Complete** | Extended schema, importer and read path for verified facts, 90-day TTL and withdrawal tombstones across the 12 reviewed branches. No automated expansion. | [Verification and review](#p1-04-approved-evidence) cover disposable migration rehearsal, expiry, idempotence, withdrawal, option scoping and `m02`/`m05` recovery. | Additive Alembic migration `0008` rehearsed locally (not applied to production). Disable `CATALOG_VERIFIED_FACTS_ENABLED` independently to roll back to name-only matching. |
 | P2-01 · Retrieval comparison · **Complete** | Compared `baseline`, `sql_pushdown` and `fts` offline with the fixed ranker. Excluded live bypass, embeddings and production `/chat` changes. | [Paired benchmark report](#p2-01-retrieval-comparison) covers 34 historical cases, 5 query families, 300-row truncation losses, query plans and latency. | Isolated offline index only. Zero runtime `/chat` changes; PostgreSQL `tsvector`/GIN DDL documented for P3-01 rehearsal. |
 | P3-01 · Conditional integration · **Complete** | Integrated FTS into `chat_catalog.py` behind `CATALOG_FTS_ENABLED` with graceful fallback and SQLite importer sync. Excluded embeddings, generated explanations and live bypass. | [Validation summary](#p3-01-conditional-fts-integration) covers 18 unseen blind citation cases, outage/fallback tests, withdrawal sync and `0009` migration rehearsal. | Additive Alembic migration `0009` rehearsed locally (not applied to production). Disable `CATALOG_FTS_ENABLED` to revert to the Phase 1 baseline scan before dropping indexes. |
-| P4-01 · Release review, after P3-01 | Check security, quota accounting, hosted capacity, monitoring and rollback before a limited rollout. | Require authorized shadow results, cost reconciliation, restore rehearsal and owner release approval. | No duplicate paid calls without budget approval. Stop on violations, unexpected cost or degraded service. |
+| P4-01 · Release review · **Offline audit complete** | Audited security/RLS, disclosure alignment, quota/timeout guardrails and rollout/rollback runbook. Hosted migration execution and shadow window remain owner-gated. | [Release review & runbook](#p4-01-release-review) plus `tests/test_p401_release_readiness.py` and `ChatPanel.test.tsx`. | Follow the ordered flag-first rollback before any `alembic downgrade 0007_catalog_menu_index`. |
 | P5-01 · Optional follow-up, after stable P4 results | Consider adaptive routing, diversity and consented personalization separately. | Each needs a documented residual problem and independent lift. | No expansion of retention or geography by default. Disable each experiment independently. |
 
 ## Risk register
@@ -459,7 +486,7 @@ Phase 0 supports a direction and a small next step. The following decisions rema
 1. **Product policy.** Confirm how strict exclusions, uncertain ingredients, distance versus viewport, currency and freshness should be communicated. Default to explicit uncertainty when evidence is missing.
 2. **Data rights.** Identify which branches and fields have documented permission for new processing. Assign an owner for review, refresh and removal. No new source or embedding permission is assumed.
 3. **Production evidence.** Approve an aggregate-only measurement window and spending ceiling if hosted verification is wanted. Confirm provider quotas, billing rates, hosting resources and the latency objective. A live estimate cannot be reconstructed from mock calls.
-4. **Implementation.** Phases 1–3 (P1-01 through P3-01) are complete locally. Review P3-01 results and authorize **P4-01 Release review** before applying migrations `0008`/`0009` to hosted PostgreSQL or rolling out to production. Paid services, embeddings, broad collection and live experiments remain outside the approved scope.
+4. **Implementation.** Phases 1–3 and the P4-01 offline release audit are complete locally. Hosted migration execution (`0008`/`0009`), Dependabot triage, and any aggregate-only shadow measurement window await owner action. Paid services, embeddings, broad collection and live experiments remain outside the approved scope.
 
 ## Full improvement brief
 

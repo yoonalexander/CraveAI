@@ -91,4 +91,7 @@ OpenAI or Places outages must not bypass the already-reserved quota.
 Run `python scripts/security_maintenance.py` daily. It deletes abuse events after
 30 days, security audit events after 90 days, expired auth transactions, and
 revoked application sessions after 30 days. Favorites and feedback remain until
-account deletion. Chat content is not stored.
+account deletion. Guest chat content is not stored on the server (temporary
+browser session state only). Signed-in users' chat threads are stored only when
+they explicitly save a conversation or opt into History, and can be exported,
+individually deleted, cleared, or removed on account deletion.
